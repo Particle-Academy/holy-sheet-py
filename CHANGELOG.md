@@ -12,6 +12,10 @@ what moved.
 
 ## [Unreleased]
 
+### Changed
+
+- Conformance fixtures 0.62.0: the shared-suite rows this port runs are now pinned at fancy-conformance 0.62.0 (was 0.46.0), in the CI checkout ref and `PINNED_SUITE_VERSION`. Test-only; no runtime change, nothing to do.
+
 ## [0.14.1] - 2026-11-20
 
 ### Fixed
