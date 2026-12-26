@@ -13,6 +13,10 @@ from. Every row in it was a live PHP-vs-JS disagreement in a shipped package.
   `round()` is half-to-EVEN and would fail four of these rows; `php_round` is
   the reason it does not.
 
+`exchange/csv` and `exchange/number-display` pin the CSV writer, the only part of
+PHP's `Exchange` namespace this package has ported. The other exchange suites
+that name it are listed in `NOT_IMPLEMENTED` and printed as skipped.
+
 Four rules from `runners/README.md`, all honoured:
 
 1. Run on every push and PR — not nightly, not at release.
@@ -28,6 +32,7 @@ from pathlib import Path
 
 import pytest
 
+from holy_sheet import to_csv
 from holy_sheet.helpers.php import format_float, numeric_string_to_number, php_round
 import fancy_conformance as loader
 
@@ -200,6 +205,67 @@ def test_matches_the_shared_decimal_table(capsys: pytest.CaptureFixture[str]) ->
 
     assert summary["passed"] >= 15, "the decimal table barely ran"
     assert summary["ok"], loader.format_summary(summary)
+
+
+def _display(case: dict) -> str:
+    """The number display, asked through the CSV writer's `display` option.
+
+    It is not a public function here, so each row is one cell on one line,
+    unquoted again.
+    """
+    table = {"rows": [{"cells": [case["input"]]}]}
+    field = to_csv(table, {"display": True, "escapeFormulas": False})["text"][:-2]
+    return field[1:-1].replace('""', '"') if field.startswith('"') else field
+
+
+EXCHANGE_SUITES = {
+    "exchange/csv": (12, lambda c: to_csv(c["input"]["table"], c["input"].get("options"))),
+    "exchange/number-display": (44, _display),
+}
+
+_PORTABLE = "portable content (PHP's Exchange namespace) is not ported; only its CSV writer is"
+NOT_IMPLEMENTED = {
+    "exchange/content": _PORTABLE,
+    "exchange/from-holy-sheet": _PORTABLE,
+    "exchange/limits": _PORTABLE,
+    "exchange/policy": _PORTABLE,
+    "exchange/range": _PORTABLE,
+    "exchange/report-kinds": _PORTABLE,
+    "exchange/to-holy-sheet": _PORTABLE,
+}
+
+
+def test_every_exchange_suite_that_names_this_package_is_accounted_for(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    named = {
+        suite
+        for suite in loader.list_suites()
+        if suite.startswith("exchange/")
+        and any(
+            i["language"] == "python" and i["package"] == "holy-sheet"
+            for i in loader.manifest(suite)["contract"]["implementations"]
+        )
+    }
+    with capsys.disabled():
+        print()
+        for suite, reason in NOT_IMPLEMENTED.items():
+            print(f"SKIPPED {suite} ({len(loader.cases(suite))} rows): {reason}")
+
+    assert named == {*EXCHANGE_SUITES, *NOT_IMPLEMENTED}
+
+
+@pytest.mark.parametrize("suite", EXCHANGE_SUITES)
+def test_matches_the_shared_exchange_tables(suite: str, capsys: pytest.CaptureFixture[str]) -> None:
+    rows, run = EXCHANGE_SUITES[suite]
+    summary = loader.run_table(suite, run)
+    with capsys.disabled():
+        print()
+        print(loader.format_summary(summary))
+
+    assert summary["ok"], loader.format_summary(summary)
+    # Every row RAN: "ok" over zero rows would also be true.
+    assert (summary["passed"], summary["skipped"]) == (rows, 0)
 
 
 @pytest.mark.parametrize(
