@@ -64,7 +64,7 @@ import fancy_conformance as loader
 #
 # CI checks out `ref: v<this>` from .github/workflows/ci.yml. Move the two
 # together; test_ci_checks_out_the_fixture_tag_this_suite_pins fails otherwise.
-PINNED_SUITE_VERSION = "0.64.0"
+PINNED_SUITE_VERSION = "0.69.0"
 
 DISPATCH = {
     "formatFloat": lambda v: format_float(float(v)),
