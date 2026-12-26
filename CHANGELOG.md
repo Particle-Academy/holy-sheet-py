@@ -14,10 +14,10 @@ what moved.
 
 ### Changed
 
+- Tests: the fancy-conformance pin moved from 0.64.0 to 0.70.0 (dev-only). No runtime change; nothing to do.
 - Tests: the CSV writer now runs the shared `exchange/csv` and
   `exchange/number-display` suites from `fancy-conformance` (56 rows, no
   disagreement with PHP or Node). Test-only; nothing to do.
-- Tests: the fancy-conformance pin moved from 0.64.0 to 0.69.0 (dev-only). No runtime change; nothing to do.
 - CI: the fancy-conformance pin moved v0.62.0 to v0.64.0 (CI checkout ref and `PINNED_SUITE_VERSION`). CI-only; no runtime change, nothing to do.
 
 - Conformance fixtures 0.62.0: the shared-suite rows this port runs are now pinned at fancy-conformance 0.62.0 (was 0.46.0), in the CI checkout ref and `PINNED_SUITE_VERSION`. Test-only; no runtime change, nothing to do.
