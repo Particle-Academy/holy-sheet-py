@@ -14,6 +14,7 @@ what moved.
 
 ### Changed
 
+- Tests: the fancy-conformance pin moved from 0.71.0 to 0.72.0 (dev-only). No runtime change; nothing to do.
 - Tests: the fancy-conformance pin moved from 0.70.0 to 0.71.0 (dev-only). No runtime change; nothing to do.
 - Tests: the fancy-conformance pin moved from 0.64.0 to 0.70.0 (dev-only). No runtime change; nothing to do.
 - Tests: the CSV writer now runs the shared `exchange/csv` and
