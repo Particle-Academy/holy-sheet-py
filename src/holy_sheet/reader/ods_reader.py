@@ -218,7 +218,9 @@ class OdsReader:
                 value = read.value
                 if read.seconds is not None:
                     # A date or time value always has a date or datetime format by now.
-                    value = _iso_from_seconds(read.seconds, fmt is None or fmt.display_format != "date")
+                    value = _iso_from_seconds(
+                        read.seconds, fmt is None or fmt.display_format != "date" or read.seconds % 86400 != 0
+                    )
                 state["cells"][address] = Cell(
                     address=address,
                     value=value,

@@ -19,7 +19,7 @@ import io
 import zipfile
 from datetime import datetime, timezone
 
-from ..helpers.php import PHP_INT_MAX, PHP_INT_MIN, format_float, php_number_format, php_to_string
+from ..helpers.php import PHP_INT_MAX, PHP_INT_MIN, format_float, php_number_format
 from ..helpers.xml import xml_escape
 from ..schema import data_validations
 from ..workbook.cell import Cell
@@ -360,8 +360,17 @@ class XlsxWriter:
             # Already canonical (no leading "="): Cell.canonical_formula().
             formula = xml_escape(cell.formula)
             cached = cell.value if cell.cached_value is None else cell.cached_value
-            value_xml = "" if cached is None else f"<v>{xml_escape(php_to_string(cached))}</v>"
-            return f'<c r="{ref}"{s_attr}><f>{formula}</f>{value_xml}</c>'
+            # A result says its type. Without `t` it is a number, and `<v>abc</v>`
+            # in a numeric cell is a file Excel offers to repair.
+            t_attr, value_xml = "", ""
+            if isinstance(cached, bool):
+                t_attr, value_xml = ' t="b"', f"<v>{'1' if cached else '0'}</v>"
+            elif isinstance(cached, str):
+                t_attr = ' t="e"' if cached in _ERRORS else ' t="str"'
+                value_xml = f"<v>{xml_escape(cached)}</v>"
+            elif cached is not None:
+                value_xml = f"<v>{_number_text(cached)}</v>"
+            return f'<c r="{ref}"{s_attr}{t_attr}><f>{formula}</f>{value_xml}</c>'
 
         if cell_type == "inlineStr":
             text = xml_escape(str(cell.value))
@@ -376,29 +385,7 @@ class XlsxWriter:
         if cell.value is None:
             return f'<c r="{ref}"{s_attr}/>'
 
-        value = cell.value
-        if isinstance(value, bool):  # unreachable (handled above), guarded anyway
-            text = "1" if value else "0"
-        elif isinstance(value, int):
-            # PHP's ints are 64-bit and json_decode hands anything wider back as
-            # a float; Python's are unbounded, so an out-of-range int would put
-            # digits in the cell that no other engine can produce. Match PHP.
-            text = (
-                str(value)
-                if PHP_INT_MIN <= value <= PHP_INT_MAX
-                else format_float(float(value))
-            )
-        elif isinstance(value, float):
-            # NaN / Infinity have no `<v>` representation -- "NaN" in a cell is
-            # a corrupt sheet, not a big number. format_float maps them to 0,
-            # which is what PHP's number_format does.
-            text = format_float(value)
-        else:  # pragma: no cover - the normalizer stringifies anything else
-            text = str(value)
-
-        if text == "":
-            text = "0"
-        return f'<c r="{ref}"{s_attr}><v>{text}</v></c>'
+        return f'<c r="{ref}"{s_attr}><v>{_number_text(cell.value)}</v></c>'
 
     def comments_xml(self, sheet: Sheet) -> str:
         authors: list[str] = []
@@ -511,3 +498,22 @@ def _gmdate_z() -> str:
     be a reproducible artifact should set it.
     """
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+# The error values a spreadsheet stores as errors rather than text.
+_ERRORS = ("#NULL!", "#DIV/0!", "#VALUE!", "#REF!", "#NAME?", "#NUM!", "#N/A")
+
+
+def _number_text(value: Any) -> str:
+    """A number as the text of its ``<v>``."""
+    if isinstance(value, int):
+        # PHP's ints are 64-bit and json_decode hands anything wider back as a
+        # float; Python's are unbounded, so an out-of-range int would put digits
+        # in the cell that no other engine can produce. Match PHP.
+        return str(value) if PHP_INT_MIN <= value <= PHP_INT_MAX else format_float(float(value))
+    if isinstance(value, float):
+        # NaN / Infinity have no `<v>` representation -- "NaN" in a cell is a
+        # corrupt sheet, not a big number. format_float maps them to 0, which is
+        # what PHP's number_format does.
+        return format_float(value)
+    return str(value) or "0"  # pragma: no cover - the normalizer stringifies anything else

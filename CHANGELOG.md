@@ -23,6 +23,20 @@ what moved.
 - **Excel's own currency formats keep their currency.** `[$NZD] #,##0.00`,
   `[$NZ$-1409]#,##0.00`, `#,##0.00 [$€-407]` and `#,##0.00 "€"` come back as
   `formatCode`, with `currency` beside it when the format is certain about it.
+- **A date cell keeps its time of day.** A number such as 1234.5 in a cell
+  formatted as a date came back as `"1903-05-18"`, and a time given for such a
+  cell was dropped when it was written. Both keep the time now, for a formula's
+  stored result and for `.ods` files too. How the cell is shown does not change.
+- **Text in a date cell stays text.** `"TBD"` or `"007"` in a cell formatted as a
+  date was written as day zero, 1899-12-30.
+- A number too large or too small to be a date (a date format over 1e15) comes
+  back as that number. Reading such a
+  file raised an error.
+- Elapsed time (`[h]:mm`, `[mm]:ss`) reads as `datetime`, as the other time
+  formats do. It read as `date` and lost the time.
+- A formula's stored text, true/false or error result is written with its type.
+  It was written as if it were a number, which a spreadsheet application may
+  report as damage. Nothing to do.
 - A `%` inside text (`"5% "0`) no longer makes a number read as a percentage.
 
 ### Security
@@ -56,6 +70,12 @@ what moved.
   names no currency comes back with a `formatCode` (or as a plain number when it
   has no sign at all). A `$` marked with a country reads as that country's
   dollar: New Zealand's was read as USD. **What to do:** as above.
+- **BREAKING (in a minor): the value of a cell with `displayFormat: "date"` can
+  carry a time.** It is `YYYY-MM-DD` for a whole day, as before, and
+  `YYYY-MM-DDTHH:MM:SSZ` when the value in the file has a time of day. **What to
+  do:** if you need the day alone, take the first 10 characters. If you give a
+  time to a `date` cell and don't want it in the file, leave the time out: it
+  used to be cut off for you.
 - A Chinese yuan amount is written with the number format `[$¥-804]#,##0.00`
   instead of `"¥"#,##0.00`. It looks the same in a spreadsheet application. The
   yen has the same sign, and without the mark a yuan amount was read back as yen.

@@ -232,8 +232,10 @@ def _scan(code: str) -> tuple[str, list[tuple[str, str | None]]]:
             end = code.find('"' if ch == '"' else "]", i + 1)
             if end == -1:
                 break
-            if first:
-                text = code[i + 1 : end]
+            text = code[i + 1 : end]
+            if ch == "[" and text != "" and text.lower().strip(text[0].lower()) == "" and text[0] in "hmsHMS":
+                bare.append(text)  # elapsed time, `[h]:mm`
+            elif first:
                 if ch == '"':
                     signs.append((text, None))
                 elif text.startswith("$"):

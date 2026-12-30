@@ -21,6 +21,22 @@ _EPOCH_1904 = datetime(1904, 1, 1, tzinfo=timezone.utc)
 
 class DateInverter:
     @staticmethod
+    def value_of(serial: float | int, include_time: bool = False, date1904: bool = False) -> str | None:
+        """What ``read()`` returns for a date cell's serial: ``YYYY-MM-DD``, with
+        the time of day when ``include_time`` asks for it or the value has one.
+        The format of the cell says how it is SHOWN; a time it does not show is
+        still part of the value. ``None`` when no four-digit year holds it: that
+        number is not a date."""
+        if not abs(serial) < 1e7:  # far outside, and `php_round` needs a finite number
+            return None
+        seconds = int(php_round(float(serial) * 86400))
+        unix = seconds + (-2082844800 if date1904 else -2209161600)
+        # 1000-01-01T00:00:00Z to 9999-12-31T23:59:59Z.
+        if not -30610224000 <= unix <= 253402300799:
+            return None
+        return DateInverter.to_iso(serial, include_time or seconds % 86400 != 0, date1904)
+
+    @staticmethod
     def to_iso(serial: float | int, include_time: bool = False, date1904: bool = False) -> str:
         # php_round, not the builtin: Python's round() is half-to-even, so a
         # serial landing exactly on a half-second would tip the wrong way and

@@ -401,11 +401,10 @@ class Normalizer:
             return None
 
         display = fmt.display_format if fmt else None
-        if display in ("date", "datetime"):
-            if isinstance(value, (datetime, date)) or (
-                isinstance(value, str) and value.strip() != ""
-            ):
-                return DateConverter.to_serial(value, display == "datetime")
+        if display in ("date", "datetime") and DateConverter.is_date(value):
+            # With its time of day, under `date` too: that format shows the day
+            # and says nothing about the rest of the value.
+            return DateConverter.to_serial(value, True)
 
         if explicit and isinstance(value, str):
             return value
@@ -517,10 +516,8 @@ def _coerce_cached(cached: Any, fmt: CellFormat | None) -> Any:
     ``<v>2026-11-08</v>`` is no number at all in a numeric cell. The conversion
     ``_coerce_value`` gives a date cell's own value. Mirrors PHP ``coerceCached``."""
     display = fmt.display_format if fmt else None
-    if display in ("date", "datetime") and (
-        isinstance(cached, (datetime, date)) or (isinstance(cached, str) and cached.strip() != "")
-    ):
-        return DateConverter.to_serial(cached, display == "datetime")
+    if display in ("date", "datetime") and DateConverter.is_date(cached):
+        return DateConverter.to_serial(cached, True)
     return cached
 
 

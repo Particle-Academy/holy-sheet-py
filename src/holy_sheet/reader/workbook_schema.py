@@ -139,7 +139,8 @@ def _date_or_value(value: Any, fmt: CellFormat | None, date1904: bool) -> Any:
         and isinstance(value, (int, float))
         and not isinstance(value, bool)
     ):
-        return DateInverter.to_iso(float(value), fmt.display_format == "datetime", date1904)
+        iso = DateInverter.value_of(value, fmt.display_format == "datetime", date1904)
+        return value if iso is None else iso
     return value
 
 

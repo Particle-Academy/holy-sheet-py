@@ -44,6 +44,13 @@ _DATETIME = re.compile(
 
 class DateConverter:
     @staticmethod
+    def is_date(value: object) -> bool:
+        """Whether a date cell's value is a date to convert. Text that is not one
+        (``"TBD"``, ``"007"``) is text the cell holds: as a serial it would be day
+        zero."""
+        return isinstance(value, (str, date)) and _to_utc(value) is not None
+
+    @staticmethod
     def to_serial(value: str | datetime | date, include_time: bool = False) -> float:
         parsed = _to_utc(value)
         if parsed is None:
