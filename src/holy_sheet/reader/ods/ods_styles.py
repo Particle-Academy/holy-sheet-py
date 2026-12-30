@@ -15,7 +15,7 @@ from typing import Any
 from xml.etree.ElementTree import Element
 
 from ...workbook.cell_format import CellFormat
-from ..format.num_fmt_parser import SYMBOL_TO_ISO
+from ..format.num_fmt_parser import SHARED_SIGNS, NumFmtParser
 from . import ns
 
 _PT_SIZE = re.compile(r"([0-9]*\.?[0-9]+)pt", re.ASCII)
@@ -24,6 +24,15 @@ _BORDER_HEX = re.compile(r"#([0-9a-f]{6})\b", re.ASCII)
 _HEX = re.compile(r"#([0-9a-fA-F]{6})", re.ASCII)
 _ISO_CODE = re.compile(r"[A-Z]{3}", re.ASCII)
 _PCRE_SPACE = re.compile(r"[ \t\n\r\f\v]+")
+
+#: `number:country` on a currency sign -> the LCID NumFmtParser.iso_of() knows the
+#: country's sign by. Any other country is "", which settles no shared sign: `$`
+#: with country AR is not US dollars.
+_COUNTRY_LOCALES = {
+    "US": "409", "NZ": "1409", "AU": "C09", "CA": "1009", "SG": "1004", "HK": "C04",
+    "TW": "404", "MX": "80A", "GB": "809", "JP": "411", "CN": "804", "SE": "41D",
+    "DK": "406", "NO": "414", "IS": "40F",
+}
 
 
 class OdsStyles:
@@ -68,19 +77,23 @@ class OdsStyles:
             if display != "percentage":
                 data = {"displayFormat": "percentage", **({"decimals": data["decimals"]} if data and data.get("decimals") is not None else {})}
         elif value_type == "currency":
-            if display != "currency":
-                data = {"displayFormat": "currency", **({"decimals": data["decimals"]} if data and data.get("decimals") is not None else {})}
-            else:
-                data = dict(data)  # type: ignore[arg-type]
+            # Only when the file names the currency. Without a name the style's
+            # own format stands: a currency nobody named is what every consumer
+            # shows as US dollars.
             if currency is not None and currency != "":
-                data["currency"] = currency
+                data = {
+                    "displayFormat": "currency",
+                    **({"decimals": data["decimals"]} if data and data.get("decimals") is not None else {}),
+                    "currency": currency,
+                }
 
         fmt = CellFormat(
             bold=p["bold"],
             italic=p["italic"],
             text_align=p["text_align"],
             display_format=data.get("displayFormat") if data else None,
-            decimals=data.get("decimals") if data else None,
+            # A code carries its own decimal places.
+            decimals=data.get("decimals") if data and "formatCode" not in data else None,
             color=p["color"],
             background_color=p["background_color"],
             font_size=p["font_size"] if p["font_size"] is not None and p["font_size"] != self._default_font_size else None,
@@ -89,6 +102,7 @@ class OdsStyles:
             border_bottom=p["border_bottom"],
             border_left=p["border_left"],
             currency=data.get("currency") if data else None,
+            format_code=data.get("formatCode") if data else None,
         )
         return None if fmt.is_empty() else fmt
 
@@ -201,7 +215,7 @@ class OdsStyles:
                 raw = ns.own_text(text)
                 for ch in ("-", "(", ")", '"', "\u00a0"):
                     raw = raw.replace(ch, "")
-                iso = _currency_code(raw)
+                iso = NumFmtParser.iso_of(raw)
                 if iso is not None:
                     return {"displayFormat": "currency", "decimals": decimals if decimals is not None else 0, "currency": iso}
             if number is None:
@@ -211,12 +225,23 @@ class OdsStyles:
         if kind == "percentage-style":
             return {"displayFormat": "percentage", "decimals": decimals if decimals is not None else 0}
         if kind == "currency-style":
-            out: dict[str, Any] = {"displayFormat": "currency", "decimals": decimals if decimals is not None else 0}
-            symbol = next((p for p in parts if ns.local(p) == "currency-symbol"), None)
-            iso = _currency_code(ns.own_text(symbol)) if symbol is not None else None
-            if iso is not None:
-                out["currency"] = iso
-            return out
+            places = decimals if decimals is not None else 0
+            element = next((p for p in parts if ns.local(p) == "currency-symbol"), None)
+            symbol = ns.php_trim(ns.own_text(element))
+            if symbol != "":
+                country = ns.attr(element, ns.NUMBER, "country")
+                # The element says it is a currency, so three letters are one.
+                iso = (
+                    symbol
+                    if _ISO_CODE.fullmatch(symbol)
+                    else NumFmtParser.iso_of(symbol, _COUNTRY_LOCALES.get(country, "") if country is not None else None)
+                )
+                if iso is not None:
+                    return {"displayFormat": "currency", "decimals": places, "currency": iso}
+                code = _code_of(parts, places)
+                if code is not None:
+                    return {"formatCode": code, "decimals": places}
+            return {"displayFormat": "number", "decimals": places}
         if kind == "date-style":
             if any(n in names for n in ("hours", "minutes", "seconds", "am-pm")):
                 return {"displayFormat": "datetime"}
@@ -295,10 +320,24 @@ def _hex(value: str) -> str | None:
     return "#" + match.group(1).upper() if match else None
 
 
-def _currency_code(symbol: str) -> str | None:
-    s = ns.php_trim(symbol)
-    if s == "":
-        return None
-    if _ISO_CODE.fullmatch(s):
-        return s
-    return SYMBOL_TO_ISO.get(s)
+def _code_of(parts: list[Element], decimals: int) -> str | None:
+    """A currency style as the number-format code that shows the same thing: its
+    texts and sign as literals around the number, in the order they stand."""
+    code = ""
+    for part in parts:
+        kind = ns.local(part)
+        if kind in ("text", "currency-symbol"):
+            # A literal cannot hold a quote; nothing else in it is special.
+            text = ns.own_text(part).replace('"', "")
+            sign = ns.php_trim(text)
+            if kind == "currency-symbol" and sign in SHARED_SIGNS:
+                # Quoted, a `$` would be read back as US dollars.
+                code += f"[${sign}]"
+            elif text != "":
+                # Neighbouring texts are one literal.
+                code = f'{code[:-1]}{text}"' if code.endswith('"') else f'{code}"{text}"'
+        elif kind == "number":
+            code += "#,##0" if ns.attr(part, ns.NUMBER, "grouping") == "true" else "0"
+            if decimals > 0:
+                code += "." + "0" * min(decimals, 255)
+    return code if len(code.encode("utf-8")) <= 255 else None

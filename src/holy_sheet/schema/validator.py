@@ -317,6 +317,13 @@ class Validator:
             for address, cell in cells_map.items():
                 if isinstance(cell, dict) and isinstance(cell.get("format"), dict):
                     errors.extend(_validate_borders(cell["format"], f"{path}.cells.{address}.format"))
+                    if "formatCode" in cell["format"]:
+                        code = cell["format"]["formatCode"]
+                        if not isinstance(code, str) or code == "" or len(code.encode("utf-8")) > 255:
+                            errors.append(_error(f"{path}.cells.{address}.format.formatCode",
+                                                 "a non-empty number-format code of at most 255 bytes", type_of(code), code,
+                                                 "A raw Excel number-format code, as describe() reads it from a file. "
+                                                 "Prefer displayFormat for anything it covers."))
 
         if _has(sheet, "charts"):
             errors.extend(_validate_charts(sheet["charts"], path, php_to_string(_get(sheet, "name"))))

@@ -13,6 +13,7 @@ from xml.etree.ElementTree import Element
 
 from ..workbook.cell_format import BORDER_STYLES, CellFormat
 from .format.num_fmt_parser import NumFmtParser
+from .ods.ns import ascii_lower, php_trim
 from .xml import attr, find, find_all, parse_xml_or_none
 
 
@@ -47,17 +48,27 @@ class StylesParser:
                 if custom_code is not None
                 else NumFmtParser.parse_builtin(num_fmt_id)
             )
+            # A code no displayFormat describes is kept verbatim, so it is
+            # reported (and written back) rather than silently lost.
+            foreign = custom_code if num_fmt is None and custom_code is not None and _is_foreign_code(custom_code) else None
 
             # Index 0 is Excel's unformatted base; keeping it as None (rather
             # than an empty CellFormat) is what makes an unstyled cell describe
             # back with no `format` key at all.
-            if not xfs and font is None and fill is None and border is None and not num_fmt and align is None:
+            if not xfs and font is None and fill is None and border is None and not num_fmt and foreign is None and align is None:
                 xfs.append(None)
                 continue
 
-            xfs.append(_build_cell_format(font, fill, border, num_fmt, align))
+            xfs.append(_build_cell_format(font, fill, border, num_fmt, align, foreign))
 
         return xfs
+
+
+def _is_foreign_code(code: str) -> bool:
+    """Whether a code is one to keep. Excel's own limit is 255 characters, and so
+    is the validator's: a longer one is no format, and is left out."""
+    trimmed = php_trim(code)
+    return trimmed != "" and ascii_lower(trimmed) != "general" and len(code) <= 255 and len(code.encode("utf-8")) <= 255
 
 
 def _parse_num_fmts(root: Element) -> dict[int, str]:
@@ -127,6 +138,7 @@ def _build_cell_format(
     border: dict[str, Any] | None,
     num_fmt: dict[str, Any] | None,
     align: str | None,
+    format_code: str | None = None,
 ) -> CellFormat:
     font = font or {}
     border = border or {}
@@ -147,7 +159,9 @@ def _build_cell_format(
         border_right=border.get("right"),
         border_bottom=border.get("bottom"),
         border_left=border.get("left"),
-        currency=num_fmt.get("currency"),
+        # Beside a kept code: the currency it names, when it is certain about it.
+        currency=NumFmtParser.currency_of(format_code) if format_code is not None else num_fmt.get("currency"),
+        format_code=format_code,
         border_top_style=(border.get("styles") or {}).get("top"),
         border_right_style=(border.get("styles") or {}).get("right"),
         border_bottom_style=(border.get("styles") or {}).get("bottom"),

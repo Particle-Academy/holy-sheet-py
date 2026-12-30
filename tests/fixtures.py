@@ -31,6 +31,22 @@ def _wide_cells() -> dict[str, Any]:
 
 
 SCHEMAS: dict[str, Any] = {
+    "currencies": {
+        "meta": META,
+        "sheets": [
+            {
+                "name": "Money",
+                "cells": {
+                    "A1": {"value": 1234.5, "format": {"displayFormat": "currency", "currency": "NZD", "decimals": 0}},
+                    "A2": {"value": 1234.5, "format": {"displayFormat": "currency", "currency": "CNY"}},
+                    "A3": {"value": 1234.5, "format": {"displayFormat": "currency", "currency": "JPY", "decimals": 0}},
+                    "A4": {"value": 1234.5, "format": {"displayFormat": "currency", "currency": "AUD"}},
+                    "A5": {"value": 1234.5, "format": {"formatCode": '#,##0.00\\ "kr"'}},
+                    "A6": {"value": 1234.5, "format": {"formatCode": "[$NZ$-1409]#,##0.00", "currency": "NZD", "bold": True}},
+                },
+            }
+        ],
+    },
     # The floor the parity suite checks itself against: if this one stops
     # producing parts, every other assertion in the file has quietly stopped
     # asserting too.

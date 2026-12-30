@@ -62,6 +62,9 @@ class CellFormatInput(TypedDict, total=False):
     borderBottom: str | None
     borderLeft: str | None
     currency: str
+    #: A raw Excel number-format code (at most 255 bytes), used when there is no
+    #: displayFormat. read() returns it for a format no displayFormat describes.
+    formatCode: str
 
 
 class CommentInput(TypedDict, total=False):

@@ -14,7 +14,6 @@ _CURRENCY_SYMBOLS = {
     "EUR": "€",
     "GBP": "£",
     "JPY": "¥",
-    "CNY": "¥",
     "INR": "₹",
     "AUD": "A$",
     "CAD": "C$",
@@ -58,10 +57,13 @@ def _percent_format(decimals: int | None) -> str:
 
 
 def _currency_format(currency: str | None, decimals: int | None) -> str:
-    symbol = _currency_symbol(currency or "USD")
+    iso = currency or "USD"
+    # Yuan and yen share a sign. The locale beside it is what lets a reader tell
+    # them apart; both show as "¥".
+    symbol = "[$¥-804]" if iso.upper() == "CNY" else f'"{_currency_symbol(iso)}"'
     places = 2 if decimals is None else decimals
     body = "#,##0" if places <= 0 else "#,##0." + "0" * places
-    return f'"{symbol}"{body};-"{symbol}"{body}'
+    return f"{symbol}{body};-{symbol}{body}"
 
 
 def _currency_symbol(iso: str) -> str:

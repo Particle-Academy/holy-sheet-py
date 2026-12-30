@@ -172,6 +172,8 @@ def _format_to_dict(fmt: CellFormat) -> dict[str, Any]:
             out[key] = colour if style is None else {"style": style, "color": colour}
     if fmt.currency is not None:
         out["currency"] = fmt.currency
+    if fmt.format_code is not None:
+        out["formatCode"] = fmt.format_code
     return out
 
 

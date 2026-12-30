@@ -471,6 +471,16 @@
           "minimum": 0,
           "maximum": 10
         },
+        "currency": {
+          "type": "string",
+          "description": "ISO-4217 code of a currency displayFormat, e.g. USD, EUR, NZD. Default USD, so always name it when the amounts are in another currency. Beside a formatCode read from a file it says which currency that code shows."
+        },
+        "formatCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "description": "A raw Excel number-format code, e.g. #,##0.00 \"kg\", used when there is no displayFormat. read() returns it for a format in a file that no displayFormat describes, and writing it back keeps the format. Prefer displayFormat for anything it covers."
+        },
         "color": {
           "type": "string",
           "description": "Hex color (#RRGGBB) for text."

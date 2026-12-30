@@ -36,7 +36,7 @@ from pathlib import Path
 
 import holy_sheet
 
-SHARED_SCHEMA_SHA256 = "30a864dd34a1da1540c2b6ede88dc20613ac783055fd253376bf8feabef894bc"
+SHARED_SCHEMA_SHA256 = "55d70d99f722d1d11ed3142f17b808554ae8b6eec518853853e24b4700364ca4"
 
 SCHEMA_PATH = (
     Path(__file__).resolve().parents[1] / "src" / "holy_sheet" / "holy_sheet.schema.json"

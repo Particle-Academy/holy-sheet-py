@@ -238,9 +238,14 @@ Normalizer's `_coerce_cached` turns an ISO `computedValue` back into a serial.
 
 **A column's `format` code is `CellFormat.format_code` with no display_format**,
 written verbatim by `StylesRegistry` (PHP's `formatCode`). The column type still
-coerces the value through the type-derived format kept beside it. This port's
-reader does not yet keep a foreign code from a file, and `from_dict` does not
-read a cell-level `formatCode`; PHP does both.
+coerces the value through the type-derived format kept beside it.
+
+**A currency is never returned without its name.** Every consumer reads
+`displayFormat: "currency"` with no `currency` as US dollars, so `NumFmtParser`
+returns the triple only for a code it can name and that the writer writes the
+same way. Every other code comes back verbatim as `formatCode`, with `currency`
+beside it (and no `displayFormat`) when the code is certain about it. The cases
+are holy-sheet's `tests/fixtures/num-fmt/cases.json`, run by all three engines.
 
 Don't replace the check with a search of the bytes. `prolog_declares_doctype`
 reads only the prolog, and what the parser reports through

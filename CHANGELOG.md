@@ -12,8 +12,54 @@ what moved.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A currency written by its letters keeps its name.** A file with
+  `"NZD "#,##0` came back with no currency, and the amount was then shown and
+  saved again as US dollars. Every currency the writer can write now reads back:
+  the letters of any currency, and `A$`, `C$` and `CHF`, which had the same
+  fault. Files saved from such a reading by an earlier version do say dollars;
+  read the original again if you still have it.
+- **Excel's own currency formats keep their currency.** `[$NZD] #,##0.00`,
+  `[$NZ$-1409]#,##0.00`, `#,##0.00 [$€-407]` and `#,##0.00 "€"` come back as
+  `formatCode`, with `currency` beside it when the format is certain about it.
+- A `%` inside text (`"5% "0`) no longer makes a number read as a percentage.
+
+### Security
+
+- A number format made of many unclosed brackets no longer takes a time that
+  grows with the square of its length to read (100,000 brackets took 9
+  seconds in Node). Nothing to do.
+
+### Added
+
+- **`read()` returns `format.formatCode`** for a number format in the file that no
+  `displayFormat` describes (`0.000 "kg"`), and writing accepts it on a cell, as
+  the PHP package already did. Before this the format was lost on reading.
+  Nothing to do; a cell that only had such a format is now in the result.
+- The JSON Schema for a cell's `format` lists `currency` and `formatCode`. Both
+  were accepted and written before, but a caller held to the schema could not
+  send them.
+
 ### Changed
 
+- **BREAKING (in a minor): `read()` returns a currency only when the file names
+  one.** An amount formatted with a sign that belongs to no single currency
+  (`"kr"#,##0`, `"R$ "#,##0.00`), or with text that is not a currency at all
+  (`"Qty "0`), used to come back as `displayFormat: "currency"` with no
+  `currency`, which every consumer shows as US dollars. It now comes back as
+  `formatCode`, the format exactly as the file has it, and is written back
+  unchanged. **What to do:** if you look for `displayFormat === "currency"`,
+  also handle a cell that has `formatCode` instead: show the value through that
+  code, or as a plain number. Never fall back to dollars.
+- **BREAKING (in a minor): the same for `.ods`.** A currency cell whose file
+  names no currency comes back with a `formatCode` (or as a plain number when it
+  has no sign at all). A `$` marked with a country reads as that country's
+  dollar: New Zealand's was read as USD. **What to do:** as above.
+- A Chinese yuan amount is written with the number format `[$¥-804]#,##0.00`
+  instead of `"¥"#,##0.00`. It looks the same in a spreadsheet application. The
+  yen has the same sign, and without the mark a yuan amount was read back as yen.
+  Nothing to do, unless you compare the styles of written files.
 - Tests: the fancy-conformance pin moved from 0.71.0 to 0.72.0 (dev-only). No runtime change; nothing to do.
 - Tests: the fancy-conformance pin moved from 0.70.0 to 0.71.0 (dev-only). No runtime change; nothing to do.
 - Tests: the fancy-conformance pin moved from 0.64.0 to 0.70.0 (dev-only). No runtime change; nothing to do.

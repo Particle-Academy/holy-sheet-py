@@ -33,9 +33,8 @@ class CellFormat:
     border_bottom: str | None = None
     border_left: str | None = None
     currency: str | None = None  # ISO-4217
-    #: A number-format code no displayFormat describes, written verbatim. Set by
-    #: a column's `format` (PHP's `formatCode`, which PHP's reader also fills
-    #: from a foreign code; this port's reader does not yet).
+    #: A number-format code no displayFormat describes, written verbatim: a
+    #: foreign code read from a file, a cell's `formatCode`, or a column's `format`.
     format_code: str | None = None
     #: A side's line style when it is not thin (one of BORDER_STYLES); None is thin.
     border_top_style: str | None = None
@@ -116,6 +115,7 @@ class CellFormat:
             border_bottom=bottom,
             border_left=left,
             currency=data.get("currency"),
+            format_code=data["formatCode"] if isinstance(data.get("formatCode"), str) else None,
             border_top_style=top_style,
             border_right_style=right_style,
             border_bottom_style=bottom_style,
