@@ -12,6 +12,8 @@ what moved.
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-30
+
 ### Security
 
 - **BREAKING (in a minor): a small crafted `.xlsx` or `.ods` can no longer make a
