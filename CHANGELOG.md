@@ -12,6 +12,51 @@ what moved.
 
 ## [Unreleased]
 
+### Security
+
+- **BREAKING (in a minor): a small crafted `.xlsx` or `.ods` can no longer make a
+  read take unbounded time or memory.** A few hundred bytes could ask for millions
+  of cells, merged regions or characters, and each was built before anything
+  counted it. Everything a file can multiply is now counted first, and a read past
+  a limit is a `ReadLimitExceeded` that names it. The new limits, each an option in
+  `limits=`: `maxRepeatedCells` (250,000), `maxRepeatedTextBytes` (256 MiB),
+  `maxMergedRegions` (100,000), `maxColumnDefinitions` (16,384 per sheet),
+  `maxSheets` (10,000), `maxElements` (8,388,608 per part) and `maxAttributes` (256
+  per element). The README says what each one counts. **What to do:** upgrade. If
+  you read untrusted files, there is nothing to set. If a file you trust is now
+  refused, raise the limit the refusal names, for that read.
+- **BREAKING (in a minor): `maxCells` is 5,368,709 by default, down from
+  20,000,000.** A cell takes some 500 to 700 bytes once read, so the old default
+  let a file use more than 10 GB. The new one follows the bytes: 1 cell for 50 of
+  `maxExpandedBytes`, to 20,000,000, so it grows when you raise that. A sheet of
+  300,000 x 50 was refused at the defaults before (by `maxPartBytes`) and still
+  is; with the byte limits raised to admit its 865 MB, `maxCells` admits it too.
+  **What to do:** nothing for most files. If you read workbooks of more than 5
+  million cells, set `maxCells` beside the byte limits; one of very short numbers
+  can have more than 1 cell for 50 bytes.
+- **BREAKING (in a minor): at most 250,000 cells that a file repeats instead of
+  storing (`maxRepeatedCells`).** They have a limit apart from `maxCells` because
+  they cost the file nothing: 540 bytes asked for 19 million. A sheet made in
+  LibreOffice with one value or one row repeated over more than 250,000 cells is
+  now refused, and the refusal names the limit. The empty rows and columns that
+  spreadsheet programs repeat to the end of a sheet are not cells, and read as
+  before. **What to do:** if you read such sheets, pass
+  `limits={"maxRepeatedCells": ...}` with the number you need.
+- A part that several sheets name costs its bytes again for each, toward
+  `maxExpandedBytes`, and its cells count as repeated. Nothing to do.
+- **BREAKING (in a minor): a part with more than 257 elements inside each other is
+  malformed**, as it already was in the PHP package. Deeper ones ended in a
+  `RecursionError`. **What to do:** nothing; no spreadsheet
+  program writes them.
+- Reading takes time that grows with the file, not with its square, for: column definitions that cover the same
+  columns, column styles over many cells, chains of parent styles, number styles
+  that refer to each other, one long number format used by many cell formats, and
+  many merged regions in `rows()`.
+  `from_csv()` does too, for a wide header over many short rows. The results are the
+  same. Nothing to do.
+- `rows()` counts a last row past 1,048,576 toward its `max_cells`, so one cell far down
+  no longer returns millions of empty rows. Nothing to do.
+
 ## [0.15.0] - 2026-12-30
 
 ### Added

@@ -15,6 +15,7 @@ PHP's ``mb_strlen`` does.
 from __future__ import annotations
 
 import re
+from collections.abc import Collection
 from datetime import date
 from typing import Any, Callable
 
@@ -49,7 +50,7 @@ def _is_list(value: Any) -> bool:
     return isinstance(value, (list, tuple)) or (isinstance(value, dict) and len(value) == 0)
 
 
-def problems(dv: Any, own_sheet: str, sheet_names: list[str] | None, column: bool, data_rows: int) -> list[Problem]:
+def problems(dv: Any, own_sheet: str, sheet_names: Collection[str] | None, column: bool, data_rows: int) -> list[Problem]:
     """The problems with one rule, as (subpath, expected, got, value, hint)."""
     if not _is_obj(dv):
         return [("", "object", type_of(dv), dv,
@@ -106,7 +107,7 @@ def problems(dv: Any, own_sheet: str, sheet_names: list[str] | None, column: boo
     return out
 
 
-def _list_problems(d: dict[str, Any], own_sheet: str, sheet_names: list[str] | None) -> list[Problem]:
+def _list_problems(d: dict[str, Any], own_sheet: str, sheet_names: Collection[str] | None) -> list[Problem]:
     out: list[Problem] = []
     has_values = "values" in d
     has_source = "source" in d

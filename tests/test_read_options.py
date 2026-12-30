@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import io
 import json
+import time
 import zipfile
 from pathlib import Path
 from typing import Any
@@ -32,6 +33,7 @@ from holy_sheet import (
     to_bytes,
     validate,
 )
+from holy_sheet.reader.read_limits import ReadLimits
 from tests import _oracle
 
 
@@ -82,13 +84,20 @@ def test_has_cases_to_run() -> None:
 
 @pytest.mark.parametrize("case", CASES["read"], ids=[c["name"] for c in CASES["read"]])
 def test_reads_each_shared_case_as_written(case: dict[str, Any]) -> None:
-    got = _outcome(lambda: read(_fixture(case["file"]), **_read_kwargs(case["options"])))
+    data = _fixture(case["file"])
+    start = time.perf_counter()
+    got = _outcome(lambda: read(data, **_read_kwargs(case["options"])))
+    seconds = time.perf_counter() - start
     if "refused" in case:
         assert got.get("refused") == case["refused"]
     elif "sheetNotFound" in case:
         assert got.get("sheetNotFound") == case["sheetNotFound"]
     else:
         assert [s["name"] for s in got["value"]["sheets"]] == case["sheets"]
+        if "cells" in case:
+            assert [len(s["cells"]) for s in got["value"]["sheets"]] == case["cells"]
+    if "seconds" in case:
+        assert seconds < case["seconds"]
 
 
 @pytest.mark.parametrize("case", CASES["rows"], ids=[c["name"] for c in CASES["rows"]])
@@ -105,6 +114,34 @@ def test_turns_each_shared_case_into_rows(case: dict[str, Any]) -> None:
 def test_pins_the_default_limits_the_ports_share() -> None:
     assert DEFAULT_READ_LIMITS == CASES["defaultLimits"]
     assert DEFAULT_ARCHIVE_LIMITS == CASES["defaultArchiveLimits"]
+
+
+def test_raises_the_limits_nobody_gave_with_the_archive_limits() -> None:
+    for case in CASES["derivedLimits"]:
+        limits = ReadLimits.from_options(case["limits"])._limits
+        assert {key: limits[key] for key in case["then"]} == case["then"]
+
+
+def test_hides_what_many_merged_regions_cover_in_time_that_grows_with_the_sheet() -> None:
+    cells: dict[str, Any] = {}
+    regions = []
+    for i in range(1, 30001):
+        cells[f"A{i}"] = {"value": i}
+        cells[f"B{i}"] = {"value": "hidden"}
+        regions.append({"start": f"A{i}", "end": f"B{i}"})
+    start = time.perf_counter()
+    got = rows({"name": "S", "cells": cells, "mergedRegions": regions})
+    assert time.perf_counter() - start < 5
+    assert len(got) == 30000
+    assert got[29999] == [30000]
+
+
+def test_reads_a_wide_csv_header_over_many_short_rows_in_time_that_grows_with_the_text() -> None:
+    text = ",".join(f"h{i}" for i in range(16000)) + "\n" + "1\n" * 40000
+    start = time.perf_counter()
+    schema = holy_sheet.from_csv(text)
+    assert time.perf_counter() - start < 5
+    assert len(schema["sheets"][0]["rows"]) == 40000
 
 
 def test_is_still_an_archive_refused() -> None:

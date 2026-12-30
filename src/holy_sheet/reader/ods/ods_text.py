@@ -15,37 +15,46 @@ never collapsed.
 from __future__ import annotations
 
 import re
+from typing import TYPE_CHECKING
 from xml.etree.ElementTree import Element
 
 from ..xml import attr as local_attr
 from . import ns
 
+if TYPE_CHECKING:
+    from ..read_limits import ReadLimits
+
 #: Elements whose text is not part of the paragraph (a note, a comment).
 _SKIPPED = frozenset({"annotation", "note"})
 _DIGITS = re.compile(r"[0-9]+", re.ASCII)
 _WHITESPACE = frozenset(" \t\n\r")
+#: The most one count is read as: past every limit, and still an exact number.
+_MANY = 10**15
 
 
 class _State:
-    __slots__ = ("out", "ignore_space")
+    __slots__ = ("limits", "out", "ignore_space")
 
-    def __init__(self) -> None:
+    def __init__(self, limits: "ReadLimits | None") -> None:
+        self.limits = limits
         self.out: list[str] = []
         self.ignore_space = True
 
 
-def paragraphs(element: Element) -> str | None:
-    """The `text:p` / `text:h` children joined with "\\n", or None when there are none."""
+def paragraphs(element: Element, limits: "ReadLimits | None" = None) -> str | None:
+    """The `text:p` / `text:h` children joined with "\\n", or None when there are
+    none. The spaces a `text:s` stands for are counted against `limits` before
+    they are made: thirty bytes can ask for any number of them."""
     lines = [
-        paragraph(c)
+        paragraph(c, limits)
         for c in element
         if c.tag in (ns.qn(ns.TEXT, "p"), ns.qn(ns.TEXT, "h"))
     ]
     return None if not lines else "\n".join(lines)
 
 
-def paragraph(p: Element) -> str:
-    state = _State()
+def paragraph(p: Element, limits: "ReadLimits | None" = None) -> str:
+    state = _State(limits)
     _walk(p, state)
     return "".join(state.out)
 
@@ -59,8 +68,13 @@ def _walk(node: Element, state: _State) -> None:
             if name not in _SKIPPED:
                 if name == "s":
                     count_attr = local_attr(c, "c")
-                    count = int(count_attr) if count_attr is not None and _DIGITS.fullmatch(count_attr) else 1
-                    state.out.append(" " * max(1, count))
+                    count = 1
+                    if count_attr is not None and _DIGITS.fullmatch(count_attr):
+                        digits = count_attr.lstrip("0")
+                        count = _MANY if len(digits) > 15 else max(1, int(digits or 0))
+                    if count > 1 and state.limits is not None:
+                        state.limits.repeated_text(count)
+                    state.out.append(" " * count)
                     state.ignore_space = False
                 elif name == "tab":
                     state.out.append("\t")

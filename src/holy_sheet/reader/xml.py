@@ -27,6 +27,7 @@ Two things this wrapper adds:
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from xml.etree import ElementTree
 
@@ -100,7 +101,7 @@ def parse_xml(data: bytes | str) -> ElementTree.Element:
     parser = ElementTree.XMLParser(target=_RefusingBuilder())
     try:
         parser.feed(raw)
-        return parser.close()
+        root = parser.close()
     except _DoctypeMet:
         raise XmlDoctypeRefused(_DOCTYPE_REFUSED) from None
     except ElementTree.ParseError as error:
@@ -109,6 +110,93 @@ def parse_xml(data: bytes | str) -> ElementTree.Element:
         # The parser hands a declared encoding it cannot read straight up as one
         # of these, and it says nothing about what the part holds.
         raise XmlRefused(f"[holy-sheet] unreadable XML encoding: {error}") from error
+    if _is_too_deep(root):
+        raise XmlError(f"[holy-sheet] malformed XML: more than {_MAX_DEPTH} elements inside each other")
+    return root
+
+
+#: Elements inside each other, root included, before a part is malformed. It is
+#: libxml's own bound, so all three ports call the same part malformed, and what
+#: walks a tree by recursion cannot run out of stack.
+_MAX_DEPTH = 257
+
+
+def _is_too_deep(root: ElementTree.Element) -> bool:
+    # Level by level, keeping only the elements that hold others.
+    level = [root] if len(root) else []
+    for _ in range(_MAX_DEPTH - 1):
+        if not level:
+            return False
+        level = [child for element in level for child in element if len(child)]
+    return bool(level)
+
+
+#: One tag, or what holds a `<` that is none. Possessive, so nothing is gone
+#: through twice.
+_TAG = re.compile(
+    rb"<!(?=--).*?-->|<!\[CDATA\[.*?\]\]>|<\?.*?\?>|(?P<stop><[!?])|</[^>]*+>?"
+    rb"|<(?P<tag>(?:[^\"'>]++|\"[^\"]*+\"|'[^']*+')*+)",
+    re.DOTALL,
+)
+#: One `name = "value"`.
+_ATTRIBUTE = re.compile(rb"[^\s=/]++(?:\s*+=\s*+(?:\"[^\"]*+\"|'[^']*+'))?+")
+_DECLARED = re.compile(rb"(?:\xef\xbb\xbf)?<\?xml\s[^>]*?encoding\s*=\s*[\"']([A-Za-z0-9._:-]+)[\"']")
+#: Encodings whose bytes below 128 are ASCII wherever markup is looked for.
+_ASCII_BASED = re.compile(
+    r"(?:utf-?8|us-ascii|ascii|iso-?8859-[0-9]+|latin-?[0-9]|(?:windows-|cp)125[0-9]|koi8-[a-z]+|utf-?(?:16|32).*)", re.IGNORECASE
+)
+
+
+def count_xml(data: bytes, max_elements: int, max_attributes: int, over: Callable[[str, int], None]) -> None:
+    """Refuse a part that would parse into too much, BEFORE it is parsed:
+    ``over("maxElements", count)`` and ``over("maxAttributes", count)`` are
+    called when a count passes its limit, and raise. Every ordinary part is
+    settled by counting `<`, which no element goes without; only a part with
+    more of them than elements allowed is looked at tag by tag. Mirrors PHP
+    `PartXml::count`."""
+    # An attribute takes five characters at least, and a `<` inside one is no
+    # XML, so an element with too many is a long run without a `<`.
+    longest = 5 * max_attributes
+    for text in _countable(data):
+        starts = text.count(b"<") - text.count(b"</")
+        if longest >= len(text) or re.search(rb"<[^!?/<][^<]{%d}" % longest, text) is None:
+            if starts <= max_elements:
+                continue
+            # Without a comment or CDATA to hold a `<`, that count is of elements.
+            if b"<!" not in text and starts - text.count(b"<?") > max_elements:
+                over("maxElements", max_elements + 1)
+        elements = 0
+        for match in _TAG.finditer(text):
+            if match.group("stop") is not None:
+                break
+            tag = match.group("tag")
+            if tag is None:
+                continue
+            elements += 1
+            if elements > max_elements:
+                over("maxElements", elements)
+            if len(tag) >= longest:
+                name = re.match(rb"[^ \t\r\n]*", tag)
+                attributes = sum(1 for a in _ATTRIBUTE.finditer(tag, name.end() if name else 0) if a.group()[-1:] in (b'"', b"'"))
+                if attributes > max_attributes:
+                    over("maxAttributes", attributes)
+
+
+def _countable(data: bytes) -> list[bytes]:
+    """The part as bytes whose markup is ASCII; both readings when it declares an encoding that has none."""
+    head = data[:4]
+    if head[:2] in (b"\xff\xfe", b"<\0"):
+        return [data.decode("utf-16-le", "replace").encode("utf-8", "replace")]
+    if head[:2] in (b"\xfe\xff", b"\0<"):
+        return [data.decode("utf-16-be", "replace").encode("utf-8", "replace")]
+    declared = _DECLARED.match(data[:300])
+    if declared is None or _ASCII_BASED.fullmatch(declared.group(1).decode("ascii")) is not None:
+        return [data]
+    try:
+        return [data, data.decode(declared.group(1).decode("ascii"), "replace").encode("utf-8", "replace")]
+    except (LookupError, ValueError):
+        # The parser cannot read it either.
+        return [data]
 
 
 class _StreamTarget:

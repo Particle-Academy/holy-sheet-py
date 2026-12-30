@@ -88,6 +88,13 @@ _LIMIT_WORDS = {
     "maxCells": ("the workbook has at least", "cell", "cells", "at least "),
     "maxSharedStrings": ("the workbook has", "shared string", "shared strings", ""),
     "maxDataValidations": ("the workbook has at least", "data validation", "data validations", "at least "),
+    "maxRepeatedCells": ("the workbook repeats at least", "cell", "cells", "at least "),
+    "maxRepeatedTextBytes": ("the workbook repeats at least", "byte of text", "bytes of text", "at least "),
+    "maxMergedRegions": ("the workbook has at least", "merged region", "merged regions", "at least "),
+    "maxColumnDefinitions": ("a sheet has", "column definition", "column definitions", ""),
+    "maxSheets": ("the workbook has", "sheet", "sheets", ""),
+    "maxElements": ("one part has at least", "XML element", "XML elements", "at least "),
+    "maxAttributes": ("one XML element has", "attribute", "attributes", ""),
 }
 
 
@@ -95,8 +102,8 @@ class ReadLimitExceeded(ArchiveRefused):
     """A read stopped because the spreadsheet is bigger than a read limit allows.
 
     Mirrors PHP and Node `ReadLimitExceeded`: `reason` is ``read_limit``,
-    `limit` names which one (``maxRows``, ``maxColumns``, ``maxCells``,
-    ``maxSharedStrings``, ``maxDataValidations``), `max` is its value and `actual` what the file holds.
+    `limit` names which one (a key of ``DEFAULT_READ_LIMITS``), `max` is its
+    value and `actual` what the file holds.
     The message says the same in plain words, for showing to a person. It is an
     `ArchiveRefused`, so an existing ``except ArchiveRefused`` still catches it.
     """

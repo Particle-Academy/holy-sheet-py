@@ -27,7 +27,7 @@ from .ods.ods_formula import ods_formula_to_a1
 from .ods.ods_styles import OdsStyles
 from .ods.ods_text import paragraphs
 from ..exceptions import SheetNotFoundException
-from .read_limits import ReadLimits
+from .read_limits import ReadLimits, text_bytes
 from .workbook_schema import WorkbookSchema
 from .xml import parse_xml_or_none
 
@@ -78,16 +78,21 @@ class OdsReader:
     def read_workbook(self, data: bytes | SourceArchive, only: str | None = None, limits: ReadLimits | None = None) -> Workbook:
         """`only` reads just the table of that name; an unknown name raises
         SheetNotFoundException listing every table."""
-        self._limits = limits if limits is not None else ReadLimits.from_options()
+        counted = self._limits = limits if limits is not None else ReadLimits.from_options()
         # An archive the sniffer already opened is read as is, not inflated twice.
         archive = data if isinstance(data, SourceArchive) else open_for_reading(data, None, self._limits.archive)
-        kind = source_kind(archive)
+        kind = source_kind(archive, counted)
+
+        def read(name: str) -> bytes | None:
+            """One part, counted before anything parses it."""
+            data = parts[name]
+            if data is not None:
+                counted.part(name, data)
+            return data
 
         with archive:
-            content = _read(archive, "content.xml")
-            styles = _read(archive, "styles.xml")
-            meta = _read(archive, "meta.xml")
-            settings = _read(archive, "settings.xml") if only is None else None
+            parts = {name: _read(archive, name) for name in ("content.xml", "styles.xml", "settings.xml", "meta.xml")}
+        content = read("content.xml")
 
         if content is None:
             raise RuntimeError("[holy-sheet] missing content.xml")
@@ -95,7 +100,7 @@ class OdsReader:
         if content_root is None:
             raise RuntimeError("[holy-sheet] failed to parse content.xml")
 
-        style_index = OdsStyles(content_root, parse_xml_or_none(styles))
+        style_index = OdsStyles(content_root, parse_xml_or_none(read("styles.xml")))
 
         sheets: list[Sheet] = []
         spreadsheet = ns.child(ns.child(content_root, ns.OFFICE, "body"), ns.OFFICE, "spreadsheet")
@@ -104,18 +109,20 @@ class OdsReader:
             names = [ns.attr(t, ns.TABLE, "name") or "" for t in tables]
             if only not in names:
                 raise SheetNotFoundException(only, names)
+            tables = [t for t, name in zip(tables, names) if name == only]
+        counted.sheets(len(tables))
         for table in tables:
-            if only is not None and (ns.attr(table, ns.TABLE, "name") or "") != only:
-                continue
             sheets.append(self._read_sheet(table, style_index))
 
         # A read narrowed to one table is not the workbook, so it names no active sheet.
         active: int | None = None
         if only is None and sheets:
+            settings = read("settings.xml")
             name = _active_table(settings) if settings is not None else None
             names = [s.name for s in sheets]
             active = names.index(name) if name is not None and name in names else 0
 
+        meta = read("meta.xml")
         return Workbook(
             sheets=sheets,
             meta=_read_meta(meta) if meta is not None else {},
@@ -124,7 +131,7 @@ class OdsReader:
         )
 
     def _read_sheet(self, table: Element, styles: OdsStyles) -> Sheet:
-        columns: list[tuple[int, int, str]] = []
+        columns: dict[int, str] = {}
         _collect_columns(table, columns, [0])
 
         state = {"row": 0, "cells": {}, "merges": []}
@@ -136,7 +143,7 @@ class OdsReader:
             merged_regions=state["merges"],
         )
 
-    def _walk_rows(self, container: Element, styles: OdsStyles, columns: list[tuple[int, int, str]], state: dict[str, Any]) -> None:
+    def _walk_rows(self, container: Element, styles: OdsStyles, columns: dict[int, str], state: dict[str, Any]) -> None:
         for el in ns.children_in(container, ns.TABLE):
             if state["row"] >= MAX_ROWS:
                 return
@@ -146,13 +153,14 @@ class OdsReader:
             elif name in _ROW_CONTAINERS:
                 self._walk_rows(el, styles, columns, state)
 
-    def _read_row(self, row: Element, styles: OdsStyles, columns: list[tuple[int, int, str]], state: dict[str, Any]) -> None:
+    def _read_row(self, row: Element, styles: OdsStyles, columns: dict[int, str], state: dict[str, Any]) -> None:
         repeat = max(1, ns.php_int(ns.attr(row, ns.TABLE, "number-rows-repeated") or "1"))
         row_style = ns.attr(row, ns.TABLE, "default-cell-style-name") or ""
 
         # One pass over the cells, reading each one that holds anything ONCE,
         # however many columns and rows it repeats across.
-        entries: list[tuple[int, _ReadCell | None, tuple[int, int], str]] = []
+        # (first column, columns, what was read, span, style name)
+        runs: list[tuple[int, int, _ReadCell | None, tuple[int, int], str]] = []
         column = 0
         for cell in ns.children_in(row, ns.TABLE):
             name = ns.local(cell)
@@ -166,61 +174,73 @@ class OdsReader:
                 )
             else:
                 span = (1, 1)
-            read = _read_cell(cell) if _has_content(cell) else None
+            read = _read_cell(cell, self._limits)
 
             count = max(1, ns.php_int(_attr_or(cell, ns.TABLE, "number-columns-repeated", "1")))
             if read is not None or span != (1, 1):
                 style = ns.attr(cell, ns.TABLE, "style-name") or ""
-                i = 0
-                while i < count and column + i < MAX_COLUMNS:
-                    entries.append((column + i, read, span, style))
-                    i += 1
+                runs.append((column, min(count, MAX_COLUMNS - column), read, span, style))
 
             column += count
             if column >= MAX_COLUMNS:
                 break
 
-        if not entries:
+        if not runs:
             state["row"] += repeat
             return
 
         # The whole repeat block is counted before any of it is expanded: one
-        # cell repeated across a sheet is billions of cells from one element.
+        # cell repeated across a sheet is billions of cells from one element, and
+        # so is an empty one that spans its neighbours, as a merged region for each.
+        rows_here = min(repeat, MAX_ROWS - state["row"])
         if self._limits is not None:
-            rows_here = min(repeat, MAX_ROWS - state["row"])
-            values = 0
-            width = 0
-            for col, read, _span, _style in entries:
-                width = max(width, col + 1)
-                if read is not None:
-                    values += 1
-            self._limits.sheet(state["row"] + rows_here, width, values * rows_here)
-
-        r = 0
-        while r < repeat and state["row"] < MAX_ROWS:
-            row_number = state["row"] + 1
-            for col, read, span, style in entries:
-                address = CellAddress.letter(col) + str(row_number)
-
+            width = values = stored = spans = 0
+            for first, count, read, span, _style in runs:
+                width = max(width, first + count)
                 if span != (1, 1):
-                    state["merges"].append(
-                        MergedRegion(
-                            address,
-                            CellAddress.letter(min(col + span[0], MAX_COLUMNS) - 1)
-                            + str(min(row_number + span[1] - 1, MAX_ROWS)),
+                    spans += count
+                if read is not None:
+                    values += count
+                    stored += 1
+            self._limits.sheet(state["row"] + rows_here, width, values * rows_here)
+            self._limits.repeated_cells(values * rows_here - stored)
+            self._limits.merged_regions(spans * rows_here)
+            self._limits.repeated_text(
+                sum(
+                    (count * rows_here - 1) * _text_bytes(read)
+                    for _first, count, read, _span, _style in runs
+                    if read is not None and count * rows_here > 1
+                )
+            )
+
+        # What is the same in every row the block repeats is worked out once.
+        entries: list[tuple[str, str | None, int, _ReadCell | None, Any, Any]] = []
+        for first, count, read, span, style in runs:
+            for col in range(first, first + count):
+                until = None if span == (1, 1) else CellAddress.letter(min(col + span[0], MAX_COLUMNS) - 1)
+                fmt = None
+                value = None
+                if read is not None:
+                    style_name = style if style != "" else (row_style if row_style != "" else columns.get(col, "Default"))
+                    fmt = styles.cell_format(style_name, read.type, read.currency, read.date_has_time)
+                    value = read.value
+                    if read.seconds is not None:
+                        # A date or time value always has a date or datetime format by now.
+                        value = _iso_from_seconds(
+                            read.seconds, fmt is None or fmt.display_format != "date" or read.seconds % 86400 != 0
                         )
-                    )
+                entries.append((CellAddress.letter(col), until, span[1] - 1, read, fmt, value))
+
+        for _ in range(rows_here):
+            row_number = state["row"] + 1
+            for letter, until, down, read, fmt, value in entries:
+                address = letter + str(row_number)
+
+                if until is not None:
+                    state["merges"].append(MergedRegion(address, until + str(min(row_number + down, MAX_ROWS))))
                 if read is None:
                     continue
 
-                style_name = style if style != "" else (row_style if row_style != "" else _column_style(columns, col))
-                fmt = styles.cell_format(style_name, read.type, read.currency, read.date_has_time)
-                value = read.value
-                if read.seconds is not None:
-                    # A date or time value always has a date or datetime format by now.
-                    value = _iso_from_seconds(
-                        read.seconds, fmt is None or fmt.display_format != "date" or read.seconds % 86400 != 0
-                    )
                 state["cells"][address] = Cell(
                     address=address,
                     value=value,
@@ -230,7 +250,6 @@ class OdsReader:
                     cached_value=read.cached,
                 )
             state["row"] += 1
-            r += 1
 
 
 def _attr_or(element: Element, namespace: str, name: str, default: str) -> str:
@@ -238,15 +257,17 @@ def _attr_or(element: Element, namespace: str, name: str, default: str) -> str:
     return default if value is None else value
 
 
-def _collect_columns(container: Element, columns: list[tuple[int, int, str]], cursor: list[int]) -> None:
-    """Column default cell styles as (first index, last index, style name)."""
+def _collect_columns(container: Element, columns: dict[int, str], cursor: list[int]) -> None:
+    """Column default cell styles, one for each column up to the sheet's edge, so
+    a cell finds its own in one step however many column elements there are."""
     for el in ns.children_in(container, ns.TABLE):
         name = ns.local(el)
         if name == "table-column":
             repeat = max(1, ns.php_int(_attr_or(el, ns.TABLE, "number-columns-repeated", "1")))
             style = ns.attr(el, ns.TABLE, "default-cell-style-name") or ""
             if style != "":
-                columns.append((cursor[0], cursor[0] + repeat - 1, style))
+                for column in range(cursor[0], min(cursor[0] + repeat, MAX_COLUMNS)):
+                    columns[column] = style
             cursor[0] += repeat
         elif name in _COLUMN_CONTAINERS:
             _collect_columns(el, columns, cursor)
@@ -254,27 +275,22 @@ def _collect_columns(container: Element, columns: list[tuple[int, int, str]], cu
             return
 
 
-def _column_style(columns: list[tuple[int, int, str]], column: int) -> str:
-    for first, last, style in columns:
-        if first <= column <= last:
-            return style
-    return "Default"
+def _text_bytes(read: _ReadCell) -> int:
+    comment = read.comment
+    return text_bytes(
+        read.value, read.formula, read.cached, comment.text if comment else None, comment.author if comment else None
+    )
 
 
-def _has_content(cell: Element) -> bool:
-    """A value type, a formula, a comment, or text. A cell with only a style is formatting over nothing."""
-    if ns.attr(cell, ns.OFFICE, "value-type") is not None:
-        return True
-    if ns.attr(cell, ns.TABLE, "formula") is not None:
-        return True
-    if ns.child(cell, ns.OFFICE, "annotation") is not None:
-        return True
-    return (paragraphs(cell) or "") != ""
-
-
-def _read_cell(cell: Element) -> _ReadCell:
+def _read_cell(cell: Element, limits: ReadLimits | None) -> _ReadCell | None:
+    """What a cell holds, or None when it holds nothing: no value type, formula,
+    comment or text. A cell with only a style is formatting over nothing."""
     value_type = ns.attr(cell, ns.OFFICE, "value-type")
-    text = paragraphs(cell)
+    formula_attr = ns.attr(cell, ns.TABLE, "formula")
+    annotation = ns.child(cell, ns.OFFICE, "annotation")
+    text = paragraphs(cell, limits)
+    if value_type is None and formula_attr is None and annotation is None and (text or "") == "":
+        return None
 
     value: Any = None
     seconds: int | None = None
@@ -299,7 +315,6 @@ def _read_cell(cell: Element) -> _ReadCell:
 
     formula: str | None = None
     cached: Any = None
-    formula_attr = ns.attr(cell, ns.TABLE, "formula")
     if formula_attr is not None:
         translated = ods_formula_to_a1(formula_attr)
         literal_boolean = value_type == "boolean" and _LITERAL_BOOLEAN.fullmatch(translated) is not None
@@ -310,11 +325,10 @@ def _read_cell(cell: Element) -> _ReadCell:
             seconds = None
 
     comment: CellComment | None = None
-    annotation = ns.child(cell, ns.OFFICE, "annotation")
     if annotation is not None:
         creator = ns.child(annotation, ns.DC, "creator")
         author = ns.php_trim(ns.own_text(creator)) if creator is not None else ""
-        comment = CellComment(paragraphs(annotation) or "", author if author != "" else None)
+        comment = CellComment(paragraphs(annotation, limits) or "", author if author != "" else None)
 
     currency = ns.attr(cell, ns.OFFICE, "currency")
     return _ReadCell(

@@ -16,6 +16,8 @@ parity with PHP.
 from __future__ import annotations
 
 import re
+from collections import ChainMap
+from collections.abc import Callable
 from typing import Any
 
 from ..archive.office_template import source_kind
@@ -48,24 +50,33 @@ class XlsxReader:
             limits = ReadLimits.from_options()
         # An archive the sniffer already opened is read as is, not inflated twice.
         archive = data if isinstance(data, SourceArchive) else open_for_reading(data, None, limits.archive)
-        kind = source_kind(archive)
+        kind = source_kind(archive, limits)
+
+        #: The parts read more than once: what they hold is there again for a few bytes.
+        again: set[str] = set()
+
+        def read(name: str) -> bytes | None:
+            data = archive.read(name)
+            if data is not None and limits.part(name, data):
+                again.add(name)
+            return data
 
         with archive:
             workbook_path = "xl/workbook.xml"
-            workbook_xml = _read(archive, workbook_path)
+            workbook_xml = read(workbook_path)
             if workbook_xml is None:
                 raise RuntimeError("[holy-sheet] missing xl/workbook.xml")
 
-            workbook_rels = RelsParser.parse(_read(archive, RelsParser.rels_path_of(workbook_path)))
+            workbook_rels = RelsParser.parse(read(RelsParser.rels_path_of(workbook_path)))
 
             # Styles and shared strings are wherever the workbook's
             # relationships say; the conventional names are only the fallback
             # for a package that declares neither.
             styles_index = StylesParser.parse(
-                _workbook_part(archive, workbook_rels, workbook_path, "styles", "xl/styles.xml")
+                _workbook_part(read, workbook_rels, workbook_path, "styles", "xl/styles.xml")
             )
             shared_strings = SharedStringsParser.parse(
-                _workbook_part(archive, workbook_rels, workbook_path, "sharedStrings", "xl/sharedStrings.xml"),
+                _workbook_part(read, workbook_rels, workbook_path, "sharedStrings", "xl/sharedStrings.xml"),
                 limits,
             )
 
@@ -84,6 +95,8 @@ class XlsxReader:
             # a name for a range on one.
             described = [attr(s, "name") or "" for s in find_all(find(root, "sheets"), "sheet")]
             described = [n for n in described if only is None or n == only]
+            limits.sheets(len(described))
+            described_names = frozenset(described)
             names_by_sheet = _names_by_sheet(root)
 
             sheets: list[Sheet] = []
@@ -103,30 +116,32 @@ class XlsxReader:
                     raise MissingPartException(None, workbook_path, rel_id)
 
                 sheet_path = RelsParser.resolve(workbook_path, sheet_rel["Target"])
-                worksheet_xml = _require(archive, sheet_path, workbook_path, rel_id)
+                worksheet_xml = _require(read, sheet_path, workbook_path, rel_id)
 
                 # The sheet's own rels part sits beside it, named after its
                 # actual part -- not after its position in the tab strip, which
                 # need not match (sheet3.xml can be the first tab).
-                sheet_rels = RelsParser.parse(_read(archive, RelsParser.rels_path_of(sheet_path)))
+                sheet_rels = RelsParser.parse(read(RelsParser.rels_path_of(sheet_path)))
 
                 comments: dict[str, CellComment] = {}
                 for c_id, rel in RelsParser.by_type(sheet_rels, "/comments").items():
-                    comments_xml = _require(archive, RelsParser.resolve(sheet_path, rel["Target"]), sheet_path, c_id)
+                    comments_xml = _require(read, RelsParser.resolve(sheet_path, rel["Target"]), sheet_path, c_id)
                     comments.update(CommentsParser.parse(comments_xml))
 
                 sheet = WorksheetParser.parse(
-                    worksheet_xml, name, styles_index, comments, shared_strings, limits, described,
-                    {**names_by_sheet.get(None, {}), **names_by_sheet.get(position, {})}, date1904,
+                    worksheet_xml, name, styles_index, comments, shared_strings, limits, described_names,
+                    # Looked up, the sheet's own first, so that nothing is copied for each sheet.
+                    ChainMap(names_by_sheet.get(position, {}), names_by_sheet.get(None, {})), date1904,
+                    sheet_path in again,
                 )
 
                 # Charts: sheet rels -> drawing -> drawing rels -> chart parts (see PHP).
                 charts: list[dict[str, Any]] = []
                 for d_id, rel in RelsParser.by_type(sheet_rels, "/drawing").items():
                     drawing_path = RelsParser.resolve(sheet_path, rel["Target"])
-                    drawing_xml = _require(archive, drawing_path, sheet_path, d_id)
+                    drawing_xml = _require(read, drawing_path, sheet_path, d_id)
                     # A drawing with no rels part holds no chart; that is not a missing part.
-                    drawing_rels_xml = _read(archive, RelsParser.rels_path_of(drawing_path))
+                    drawing_rels_xml = read(RelsParser.rels_path_of(drawing_path))
                     if drawing_rels_xml is None:
                         continue
                     drawing_rels = RelsParser.parse(drawing_rels_xml)
@@ -135,7 +150,7 @@ class XlsxReader:
                         if chart_rel is None or RelsParser.is_external(chart_rel):
                             continue
                         chart_xml = _require(
-                            archive, RelsParser.resolve(drawing_path, chart_rel["Target"]), drawing_path, anchor["rel"]
+                            read, RelsParser.resolve(drawing_path, chart_rel["Target"]), drawing_path, anchor["rel"]
                         )
                         parsed = chart_parser.chart(chart_xml, name, anchor["from"], anchor["to"])
                         if parsed is not None:
@@ -146,7 +161,7 @@ class XlsxReader:
                 sheets.append(sheet)
                 positions.append(position)
 
-            meta = _parse_doc_props(_read(archive, "docProps/core.xml"))
+            meta = _parse_doc_props(read("docProps/core.xml"))
 
         # A read narrowed to one sheet is not the workbook, so it names no active sheet.
         active = _active_sheet(root, positions, position) if only is None and sheets else None
@@ -202,21 +217,17 @@ def _parse_doc_props(core_xml: bytes | None) -> dict[str, Any]:
     return meta
 
 
-def _read(archive: SourceArchive, name: str) -> bytes | None:
-    return archive.read(name)
-
-
-def _require(archive: SourceArchive, part: str, source: str, rel_id: str) -> bytes:
+def _require(read: Callable[[str], bytes | None], part: str, source: str, rel_id: str) -> bytes:
     """A part a relationship points at. Missing, it raises: a part skipped
     silently is how a workbook read as having no sheets and no error."""
-    data = archive.read(part)
+    data = read(part)
     if data is None:
         raise MissingPartException(part, source, rel_id)
     return data
 
 
 def _workbook_part(
-    archive: SourceArchive,
+    read: Callable[[str], bytes | None],
     workbook_rels: dict[str, dict[str, str]],
     workbook_path: str,
     rel_type: str,
@@ -228,5 +239,5 @@ def _workbook_part(
     declared part that is missing raises. Mirrors PHP `XlsxReader::workbookPart`."""
     for rel_id, rel in workbook_rels.items():
         if not RelsParser.is_external(rel) and rel["Type"].endswith("/" + rel_type):
-            return _require(archive, RelsParser.resolve(workbook_path, rel["Target"]), workbook_path, rel_id)
-    return archive.read(fallback)
+            return _require(read, RelsParser.resolve(workbook_path, rel["Target"]), workbook_path, rel_id)
+    return read(fallback)

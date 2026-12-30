@@ -42,6 +42,10 @@ class OdsStyles:
         self._default: Element | None = None
         self._data_styles: dict[str, Element] = {}
         self._resolved: dict[str, dict[str, Any]] = {}
+        #: What each parent style says with all it inherits.
+        self._said: dict[str, dict[str, str | None]] = {}
+        self._data_formats: dict[tuple[int, str], dict[str, Any] | None] = {}
+        self._formats: dict[tuple[str, str | None, str | None, bool], CellFormat | None] = {}
 
         if content is not None:
             self._index(ns.child(content, ns.OFFICE, "automatic-styles"), self._automatic)
@@ -64,6 +68,14 @@ class OdsStyles:
         the office:currency ISO code; `date_has_time` says whether a date value
         carries a time of day.
         """
+        key = (style_name, value_type, currency if value_type == "currency" else None, date_has_time)
+        if key not in self._formats:
+            self._formats[key] = self._build_format(style_name, value_type, currency, date_has_time)
+        return self._formats[key]
+
+    def _build_format(
+        self, style_name: str, value_type: str | None, currency: str | None, date_has_time: bool
+    ) -> CellFormat | None:
         p = self._properties(style_name)
         data: dict[str, Any] | None = p["data"]
         display = data.get("displayFormat") if data else None
@@ -125,56 +137,68 @@ class OdsStyles:
         for el in ns.children_in(container, ns.NUMBER):
             self._data_styles.setdefault(ns.attr(el, ns.STYLE, "name") or "", el)
 
-    def _chain(self, name: str) -> list[Element]:
-        """The style and its ancestors, nearest first, ending with the default style."""
-        chain: list[Element] = []
-        seen: set[str] = set()
-        # The cell's own style is normally automatic; a parent is always common.
-        # Explicit None checks: an Element with no children is falsy.
+    def _sayings(self, name: str) -> dict[str, str | None]:
+        """What the style a cell names says with all it inherits. It is normally
+        automatic; a parent is always common."""
         el = self._automatic.get(name)
-        if el is None:
+        if el is None or name not in self._common:
+            return self._inherited(name)
+        return {**self._inherited(_parent_of(el)), **_own(el)}
+
+    def _inherited(self, name: str) -> dict[str, str | None]:
+        """What a parent style says with all it inherits itself: each value from
+        the nearest style that sets it, ending with the default style. Every
+        style is worked out once, from its parent's answer. Walking each cell's
+        ancestors to the end instead took time that grew with the square of a
+        chain of styles."""
+        # The ancestors no answer is known for yet, nearest first.
+        chain: list[tuple[str, Element]] = []
+        place: dict[str, int] = {}
+        said = self._said.get(name)
+        while said is None:
+            if name in place:
+                # Styles that are each other's ancestors: each has what the others
+                # say from where it stands, so the loop is gone through twice.
+                chain += chain[place[name] :]
+                break
+            # Explicit None checks: an Element with no children is falsy.
             el = self._common.get(name)
-        while el is not None and name not in seen:
-            seen.add(name)
-            chain.append(el)
-            name = ns.attr(el, ns.STYLE, "parent-style-name") or ""
-            el = None if name == "" else self._common.get(name)
-            if el is None and name != "":
+            if el is None:
                 el = self._automatic.get(name)
-        if self._default is not None:
-            chain.append(self._default)
-        return chain
+            if el is None:
+                break
+            place[name] = len(chain)
+            chain.append((name, el))
+            name = _parent_of(el)
+            said = self._said.get(name)
+        if said is None:
+            said = _own(self._default) if self._default is not None else {}
+        for style, el in reversed(chain):
+            said = self._said[style] = {**said, **_own(el)}
+        return said
 
     def _properties(self, name: str) -> dict[str, Any]:
         cached = self._resolved.get(name)
         if cached is not None:
             return cached
 
-        chain = self._chain(name)
-        weight = _first(chain, "text-properties", ns.FO, "font-weight")
-        style = _first(chain, "text-properties", ns.FO, "font-style")
-        size = _first(chain, "text-properties", ns.FO, "font-size")
-
-        data_style: str | None = None
-        for el in chain:
-            candidate = ns.attr(el, ns.STYLE, "data-style-name") or ""
-            if candidate != "":
-                data_style = candidate
-                break
-
+        said = self._sayings(name)
+        weight = said.get("weight")
+        size = said.get("size")
+        background = said.get("background")
         size_match = _PT_SIZE.fullmatch(size) if size is not None else None
         resolved = {
             "bold": weight is not None and (weight == "bold" or (ns.php_is_numeric(weight) and ns.php_int(weight) >= 600)),
-            "italic": style in ("italic", "oblique"),
-            "text_align": _text_align(chain),
-            "color": _color(chain),
-            "background_color": _background(chain),
+            "italic": said.get("slant") in ("italic", "oblique"),
+            "text_align": _text_align(said),
+            "color": said.get("color"),
+            "background_color": None if background is None or background == "transparent" else _hex(background),
             "font_size": math.trunc(float(size_match.group(1))) if size_match else None,
-            "border_top": _border(chain, "top"),
-            "border_right": _border(chain, "right"),
-            "border_bottom": _border(chain, "bottom"),
-            "border_left": _border(chain, "left"),
-            "data": self._data_format(data_style, 0),
+            "border_top": said.get("top"),
+            "border_right": said.get("right"),
+            "border_bottom": said.get("bottom"),
+            "border_left": said.get("left"),
+            "data": self._data_format(said.get("data_style"), 0),
         }
         self._resolved[name] = resolved
         return resolved
@@ -186,7 +210,13 @@ class OdsStyles:
         el = self._data_styles.get(name)
         if el is None:
             return None
+        # Once for each style and depth: styles whose maps name each other would
+        # otherwise be read again for every way through them.
+        if (depth, name) not in self._data_formats:
+            self._data_formats[(depth, name)] = self._read_data_format(el, depth)
+        return self._data_formats[(depth, name)]
 
+    def _read_data_format(self, el: Element, depth: int) -> dict[str, Any] | None:
         # LibreOffice writes a signed format as the NEGATIVE sub-format with a map
         # to the positive one; the positive one is the format as authored.
         for mapping in ns.children_in(el, ns.STYLE):
@@ -350,59 +380,63 @@ def _exactly(el: Element, fallback: dict[str, Any]) -> dict[str, Any]:
     return NumFmtParser.parse(code) or {"formatCode": code, "decimals": fallback["decimals"]}
 
 
-def _first(chain: list[Element], properties: str, namespace: str, name: str) -> str | None:
-    """The nearest value of one property attribute."""
-    for el in chain:
-        value = ns.attr(ns.child(el, ns.STYLE, properties), namespace, name)
+def _parent_of(style: Element) -> str:
+    return ns.attr(style, ns.STYLE, "parent-style-name") or ""
+
+
+def _own(el: Element) -> dict[str, str | None]:
+    """What one style element says itself. A key is only there when it says
+    something, which may be None: "no colour" is said too."""
+    out: dict[str, str | None] = {}
+    data_style = ns.attr(el, ns.STYLE, "data-style-name") or ""
+    if data_style != "":
+        out["data_style"] = data_style
+
+    text = ns.child(el, ns.STYLE, "text-properties")
+    cell = ns.child(el, ns.STYLE, "table-cell-properties")
+    paragraph = ns.child(el, ns.STYLE, "paragraph-properties")
+    for key, props, namespace, name in (
+        ("weight", text, ns.FO, "font-weight"),
+        ("slant", text, ns.FO, "font-style"),
+        ("size", text, ns.FO, "font-size"),
+        ("align", paragraph, ns.FO, "text-align"),
+        ("align_source", cell, ns.STYLE, "text-align-source"),
+        ("background", cell, ns.FO, "background-color"),
+    ):
+        value = ns.attr(props, namespace, name)
         if value is not None:
-            return ns.php_trim(value)
-    return None
+            out[key] = ns.php_trim(value)
+
+    # "Automatic" colour: whatever the viewer's window text is. No fixed colour.
+    color = ns.attr(text, ns.FO, "color")
+    if ns.attr(text, ns.STYLE, "use-window-font-color") == "true":
+        out["color"] = None
+    elif color is not None:
+        out["color"] = _hex(color)
+
+    whole = ns.attr(cell, ns.FO, "border")
+    for side in ("top", "right", "bottom", "left"):
+        raw = ns.attr(cell, ns.FO, f"border-{side}")
+        raw = whole if raw is None else raw
+        if raw is not None:
+            out[side] = _border(raw)
+    return out
 
 
-def _color(chain: list[Element]) -> str | None:
-    for el in chain:
-        props = ns.child(el, ns.STYLE, "text-properties")
-        if props is None:
-            continue
-        # "Automatic" colour: whatever the viewer's window text is. No fixed colour.
-        if ns.attr(props, ns.STYLE, "use-window-font-color") == "true":
-            return None
-        value = ns.attr(props, ns.FO, "color")
-        if value is not None:
-            return _hex(value)
-    return None
+def _border(raw: str) -> str | None:
+    value = ns.ascii_lower(ns.php_trim(raw))
+    if value == "" or _BORDER_OFF.search(value):
+        return None
+    match = _BORDER_HEX.search(value)
+    return "#" + match.group(1).upper() if match else "#000000"
 
 
-def _background(chain: list[Element]) -> str | None:
-    value = _first(chain, "table-cell-properties", ns.FO, "background-color")
-    return None if value is None or value == "transparent" else _hex(value)
-
-
-def _border(chain: list[Element], side: str) -> str | None:
-    for el in chain:
-        props = ns.child(el, ns.STYLE, "table-cell-properties")
-        if props is None:
-            continue
-        raw = ns.attr(props, ns.FO, f"border-{side}")
-        if raw is None:
-            raw = ns.attr(props, ns.FO, "border")
-        if raw is None:
-            continue
-
-        value = ns.ascii_lower(ns.php_trim(raw))
-        if value == "" or _BORDER_OFF.search(value):
-            return None
-        match = _BORDER_HEX.search(value)
-        return "#" + match.group(1).upper() if match else "#000000"
-    return None
-
-
-def _text_align(chain: list[Element]) -> str | None:
+def _text_align(said: dict[str, str | None]) -> str | None:
     # text-align-source="value-type" means "align by what the value is": the
     # stored fo:text-align is not in effect.
-    if _first(chain, "table-cell-properties", ns.STYLE, "text-align-source") == "value-type":
+    if said.get("align_source") == "value-type":
         return None
-    align = _first(chain, "paragraph-properties", ns.FO, "text-align")
+    align = said.get("align")
     if align is None or align == "":
         return None
     if align == "start":

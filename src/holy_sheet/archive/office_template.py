@@ -30,11 +30,14 @@ from __future__ import annotations
 import re
 import struct
 import zlib
-from typing import Any, Iterator, Protocol
+from typing import TYPE_CHECKING, Any, Iterator, Protocol
 from xml.etree.ElementTree import Element
 
 from ..exceptions import OfficeTemplateRefused, UnsupportedFormatException
 from .source_archive import SourceArchive
+
+if TYPE_CHECKING:
+    from ..reader.read_limits import ReadLimits
 
 
 def parse_xml_or_none(data: bytes | None) -> Element | None:
@@ -98,7 +101,7 @@ class PackageView(Protocol):
     def names(self) -> list[str]: ...
 
 
-def source_kind(archive: PackageView) -> str:
+def source_kind(archive: PackageView, limits: "ReadLimits | None" = None) -> str:
     """`document` or `template` for a package this package's reader is about to
     read. A package that declares nothing a template would is a `document`,
     exactly as before: only templates are new.
@@ -106,8 +109,13 @@ def source_kind(archive: PackageView) -> str:
     Raises `OfficeTemplateRefused` (`macro_enabled` or `family_mismatch`), or
     `UnsupportedFormatException` for a declaration that is refused outright.
     """
+    if limits is None:
+        from ..reader.read_limits import ReadLimits
+
+        limits = ReadLimits.from_options()
     types = archive.read("[Content_Types].xml")
     if types is not None:
+        limits.elements(types)
         # Reading this as merely unparsable would make the package a plain
         # document, and every declaration in it would go unchecked.
         from ..reader.xml import is_refused
@@ -117,7 +125,7 @@ def source_kind(archive: PackageView) -> str:
         return _ooxml_kind(archive, types)
     mimetype = archive.read("mimetype")
     if mimetype is not None:
-        return _odf_kind(archive, mimetype.decode("latin-1"))
+        return _odf_kind(archive, mimetype.decode("latin-1"), limits)
     return DOCUMENT
 
 
@@ -206,11 +214,13 @@ def _ooxml_kind(archive: PackageView, types: bytes) -> str:
     return kind
 
 
-def _odf_kind(archive: PackageView, mimetype: str) -> str:
+def _odf_kind(archive: PackageView, mimetype: str, limits: "ReadLimits") -> str:
     if mimetype != _OWN["odfTemplate"]:
         if mimetype.startswith("application/vnd.oasis.opendocument.") and mimetype.endswith("-template"):
             raise OfficeTemplateRefused("family_mismatch")
         return DOCUMENT
+    for part in ("content.xml", "META-INF/manifest.xml"):
+        limits.elements(archive.read(part) or b"")
     content = parse_xml_or_none(archive.read("content.xml"))
     body = _first_by_local_name(content, "body") if content is not None else None
     first = next(iter(body), None) if body is not None else None

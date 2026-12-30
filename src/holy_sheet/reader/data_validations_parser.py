@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import math
 import re
+from collections.abc import Collection, Mapping
 from typing import Any
 from xml.etree.ElementTree import Element
 
@@ -41,8 +42,8 @@ def ascii_lower(text: str) -> str:
 def parse_data_validations(
     worksheet: Element,
     own_sheet: str,
-    sheet_names: list[str],
-    defined_names: dict[str, str],
+    sheet_names: Collection[str],
+    defined_names: Mapping[str, str],
     date1904: bool,
     limits: ReadLimits | None,
 ) -> list[dict[str, Any]]:
@@ -50,6 +51,7 @@ def parse_data_validations(
     for ext in find_all(find(worksheet, "extLst"), "ext"):
         elements += find_all(find(ext, "dataValidations"), "dataValidation")
 
+    known = frozenset(sheet_names)
     out: list[dict[str, Any]] = []
     for element in elements:
         cells = attr(element, "sqref")
@@ -69,14 +71,14 @@ def parse_data_validations(
         rule = _rule(element, ranges[0] if count == 1 else None, own_sheet, defined_names, date1904)
         if rule is None:
             continue
-        if dv.problems(dv.to_schema({"sqref": ranges[0], **rule}, own_sheet), own_sheet, sheet_names, False, 0):
+        if dv.problems(dv.to_schema({"sqref": ranges[0], **rule}, own_sheet), own_sheet, known, False, 0):
             continue
         out.extend({"sqref": ref, **rule} for ref in ranges)
     return out
 
 
 def _rule(
-    element: Element, only: str | None, own_sheet: str, defined_names: dict[str, str], date1904: bool
+    element: Element, only: str | None, own_sheet: str, defined_names: Mapping[str, str], date1904: bool
 ) -> dict[str, Any] | None:
     """One element in normal form without its `sqref`, or None when the schema cannot say what it does."""
     kind = attr(element, "type") or ""
@@ -132,7 +134,7 @@ def _rule(
     }
 
 
-def _list_formula(formula: str, only: str | None, own_sheet: str, defined_names: dict[str, str]) -> str | None:
+def _list_formula(formula: str, only: str | None, own_sheet: str, defined_names: Mapping[str, str]) -> str | None:
     """A list's choices as the writer's own formula: the quoted choices, or an
     absolute range. None for anything computed."""
     if len(formula) >= 2 and formula[0] == '"' and formula[-1] == '"':

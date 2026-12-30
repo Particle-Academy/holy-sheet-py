@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from ..schema.inference import Inference
+from ..schema.inference import SAMPLE_SIZE, Inference
 
 
 class ArrayBuilder:
@@ -42,11 +42,15 @@ class ArrayBuilder:
 def _infer_columns(
     rows: list[list[Any]], headers: list[str], options: dict[str, Any]
 ) -> list[dict[str, Any]]:
-    columns: list[dict[str, Any]] = []
-    for i, header_name in enumerate(headers):
-        column_values = [row[i] if i < len(row) else None for row in rows]
-        columns.append(Inference.detect(column_values, str(header_name), options))
-    return columns
+    # One pass over the cells there are. Walking every row again for each column
+    # took columns x rows steps, which a few megabytes of commas and line breaks
+    # make a hundred thousand million of.
+    samples: list[list[Any]] = [[] for _ in headers]
+    for row in rows:
+        for sample, value in zip(samples, row):
+            if value is not None and len(sample) < SAMPLE_SIZE:
+                sample.append(value)
+    return [Inference.detect(sample, str(name), options) for sample, name in zip(samples, headers)]
 
 
 def _wrap(

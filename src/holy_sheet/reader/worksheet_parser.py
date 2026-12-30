@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Callable, Collection, Mapping
 from typing import Any
 from xml.etree.ElementTree import Element
 
@@ -13,7 +14,7 @@ from ..workbook.cell_format import CellFormat
 from ..workbook.merged_region import MergedRegion
 from ..workbook.sheet import Sheet
 from .data_validations_parser import parse_data_validations
-from .read_limits import ReadLimits
+from .read_limits import ReadLimits, text_bytes
 from .shared_strings_parser import render_si
 from .xml import attr, find, find_all, parse_xml_or_none, text_of
 
@@ -30,21 +31,23 @@ class WorksheetParser:
         shared_strings: list[str] | None = None,
         limits: ReadLimits | None = None,
         # Every sheet being read, and what each name means here: what a list may point at.
-        sheet_names: list[str] | None = None,
-        defined_names: dict[str, str] | None = None,
+        sheet_names: Collection[str] | None = None,
+        defined_names: Mapping[str, str] | None = None,
         date1904: bool = False,
+        # Whether another sheet was read from this same part, so that these cells are copies.
+        again: bool = False,
     ) -> Sheet:
         # Counted while streaming, BEFORE the parse builds the tree: a limit
         # checked on the parsed part would come after the memory was spent.
         if limits is not None:
-            limits.worksheet_part(worksheet_xml)
+            limits.worksheet_part(worksheet_xml, again)
         root = parse_xml_or_none(worksheet_xml)
         if root is None:
             return Sheet(name=name)
 
         return Sheet(
             name=name,
-            cells=_parse_cells(root, styles_index, comments or {}, shared_strings or []),
+            cells=_parse_cells(root, styles_index, comments or {}, shared_strings or [], limits),
             merged_regions=_parse_merges(root),
             column_widths=_parse_column_widths(root),
             **_parse_frozen(root),
@@ -131,8 +134,10 @@ def _parse_cells(
     styles_index: list[CellFormat | None],
     comments: dict[str, CellComment],
     shared_strings: list[str],
+    limits: ReadLimits | None,
 ) -> dict[str, Cell]:
     cells: dict[str, Cell] = {}
+    sizes: dict[int, int] = {}
     sheet_data = find(root, "sheetData")
     if sheet_data is None:
         return cells
@@ -170,6 +175,11 @@ def _parse_cells(
             elif cell_type == "s" and value_el is not None:
                 idx = int(text_of(value_el) or 0)
                 value = shared_strings[idx] if 0 <= idx < len(shared_strings) else ""
+                # Text the file has once and every one of these cells has again.
+                if value != "" and limits is not None:
+                    if idx not in sizes:
+                        sizes[idx] = text_bytes(value)
+                    limits.repeated_text(sizes[idx])
             elif value_el is not None:
                 value = _coerce_value(text_of(value_el), cell_type)
 
@@ -210,20 +220,53 @@ def _parse_merges(root: Element) -> list[MergedRegion]:
 
 
 def _parse_column_widths(root: Element) -> dict[int, float]:
-    out: dict[int, float] = {}
+    given: list[tuple[int, int, float]] = []
     for col in find_all(find(root, "cols"), "col"):
         if attr(col, "customWidth") is None:
             continue
-        col_min = int(attr(col, "min") or 1)
+        col_min = max(0, int(attr(col, "min") or 1))
         col_max = int(attr(col, "max") or col_min)
         excel_width = float(attr(col, "width") or 0)
         # Inverse of the writer's (px - 5) / 7. php_round, not the builtin --
         # a width landing on a .5 pixel would otherwise round to even and come
         # back one pixel narrower than it went in.
         px = php_round(excel_width * 7 + 5)
-        for i in range(col_min, col_max + 1):
-            out[i - 1] = px
+        if col_min <= col_max:
+            given.append((col_min, col_max, px))
+
+    # Definitions may cover the same columns, and the last one counts. Each
+    # column is still written once: a first pass puts the columns in the order
+    # they are first named in, a second, from the end, gives each its width.
+    out: dict[int, float] = {}
+
+    def paint(column: int, width: float) -> None:
+        out[column - 1] = width
+
+    _each_once(given, paint)
+    _each_once(given[::-1], paint)
     return out
+
+
+def _each_once(ranges: list[tuple[int, int, float]], visit: Callable[[int, float], None]) -> None:
+    """Each number the ranges cover, once, with the value of the first range that covers it."""
+    # For a number already visited, one at or before the next that is not.
+    after: dict[int, int] = {}
+    for low, high, value in ranges:
+        n = _unvisited(after, low)
+        while n <= high:
+            visit(n, value)
+            after[n] = n + 1
+            n = _unvisited(after, n)
+
+
+def _unvisited(after: dict[int, int], start: int) -> int:
+    n = start
+    while n in after:
+        n = after[n]
+    # What was stepped over now points straight here.
+    while start != n:
+        after[start], start = n, after[start]
+    return n
 
 
 def _parse_frozen(root: Element) -> dict[str, int]:

@@ -11,21 +11,24 @@ it is built and refuses past ``max_cells`` positions.
 
 from __future__ import annotations
 
+from bisect import bisect_right
 from typing import Any
 
 from ..exceptions import ReadLimitExceeded
-from .read_limits import DEFAULT_READ_LIMITS, address
+from .read_limits import MOST_CELLS, address
+
+#: The most rows a sheet has in any spreadsheet program.
+_SHEET_ROWS = 1048576
 
 
 def rows_view(sheet: dict[str, Any], formulas: str = "computed", max_cells: int | None = None) -> list[list[Any]]:
     if formulas not in ("computed", "formula"):
         raise ValueError('[holy-sheet] rows option formulas must be "computed" or "formula"')
     if max_cells is None:
-        max_cells = DEFAULT_READ_LIMITS["maxCells"]
+        max_cells = MOST_CELLS
     if isinstance(max_cells, bool) or not isinstance(max_cells, int) or max_cells < 1:
         raise ValueError("[holy-sheet] rows option max_cells must be a positive integer")
 
-    covered = _covered(sheet.get("mergedRegions"))
     values: dict[int, dict[int, Any]] = {}
     cells = sheet.get("cells")
     if isinstance(cells, dict):
@@ -34,21 +37,26 @@ def rows_view(sheet: dict[str, Any], formulas: str = "computed", max_cells: int 
             if at is None:
                 continue
             col, row = at
-            if row < 1 or _is_covered(covered, col, row):
+            if row < 1:
                 continue
             value = _value(cell, formulas)
             if value is None:
                 continue
             values.setdefault(row, {})[col] = value
+    _drop_covered(values, _merged_areas(sheet.get("mergedRegions")))
     if not values:
         return []
 
     size = sum(max(by_col) + 1 for by_col in values.values())
+    last = max(values)
+    # A blank row costs little and counts for nothing, up to where sheets end.
+    if last > _SHEET_ROWS:
+        size = max(size, last)
     if size > max_cells:
         raise ReadLimitExceeded("maxCells", max_cells, size, "the rows view would hold")
 
     out: list[list[Any]] = []
-    for r in range(1, max(values) + 1):
+    for r in range(1, last + 1):
         by_col = values.get(r)
         if by_col is None:
             out.append([])
@@ -74,7 +82,8 @@ def _value(cell: Any, mode: str) -> Any:
     return cell.get("value")
 
 
-def _covered(regions: Any) -> list[tuple[int, int, int, int]]:
+def _merged_areas(regions: Any) -> list[tuple[int, int, int, int]]:
+    """(left, top, right, bottom) of each merged region."""
     out: list[tuple[int, int, int, int]] = []
     for m in regions if isinstance(regions, list) else []:
         a = address(m["start"]) if isinstance(m, dict) and isinstance(m.get("start"), str) else None
@@ -84,8 +93,50 @@ def _covered(regions: Any) -> list[tuple[int, int, int, int]]:
     return out
 
 
-def _is_covered(covered: list[tuple[int, int, int, int]], col: int, row: int) -> bool:
-    for c1, r1, c2, r2 in covered:
-        if c1 <= col <= c2 and r1 <= row <= r2 and (col != c1 or row != r1):
-            return True
-    return False
+def _drop_covered(values: dict[int, dict[int, Any]], areas: list[tuple[int, int, int, int]]) -> None:
+    """Take out every value that lies in a merged region other than at its
+    top-left cell. One pass down the rows that have values, keeping how many
+    regions lie over each column (a Fenwick tree over the columns where one
+    starts or ends): asking every region about every cell took cells x regions
+    steps."""
+    if not areas:
+        return
+    starts: dict[tuple[int, int], int] = {}
+    edges: set[int] = set()
+    for left, top, right, _bottom in areas:
+        starts[(left, top)] = starts.get((left, top), 0) + 1
+        edges.add(left)
+        edges.add(right + 1)
+    columns = sorted(edges)
+    position = {column: i + 1 for i, column in enumerate(columns)}
+    tree = [0] * (len(columns) + 1)
+
+    def add(column: int, by: int) -> None:
+        i = position[column]
+        while i < len(tree):
+            tree[i] += by
+            i += i & -i
+
+    opening = sorted(areas, key=lambda area: area[1])
+    closing = sorted(areas, key=lambda area: area[3])
+    opened = closed = 0
+    for row in sorted(values):
+        while opened < len(opening) and opening[opened][1] <= row:
+            add(opening[opened][0], 1)
+            add(opening[opened][2] + 1, -1)
+            opened += 1
+        while closed < len(closing) and closing[closed][3] < row:
+            add(closing[closed][0], -1)
+            add(closing[closed][2] + 1, 1)
+            closed += 1
+        by_col = values[row]
+        for column in list(by_col):
+            over = 0
+            i = bisect_right(columns, column)
+            while i > 0:
+                over += tree[i]
+                i -= i & -i
+            if over > starts.get((column, row), 0):
+                del by_col[column]
+        if not by_col:
+            del values[row]

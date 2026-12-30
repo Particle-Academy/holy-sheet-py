@@ -10,6 +10,16 @@ repeat across a whole sheet.
 - ``maxCells``: the whole workbook, counted sheet by sheet.
 - ``maxSharedStrings``: entries in xl/sharedStrings.xml.
 - ``maxDataValidations``: the whole workbook, every range a data validation covers.
+- ``maxRepeatedCells``: the whole workbook, the cells a file repeats instead of
+  storing: ODS repeat counts, and a sheet part a second `<sheet>` names too.
+- ``maxRepeatedTextBytes``: the whole workbook, the bytes (UTF-8) of text cells
+  share or repeat, once for every cell that has it: shared strings, the text of
+  repeated ODS cells, and the spaces an ODS `text:s` stands for.
+- ``maxMergedRegions``: the whole workbook, a repeated ODS span once for each repeat.
+- ``maxColumnDefinitions``: per sheet, its `<col>` elements.
+- ``maxSheets``: the sheets the read is asked for.
+- ``maxElements``: per part, its XML elements, used or not: each becomes a node.
+- ``maxAttributes``: per XML element.
 
 Each check runs before the thing it bounds is built. Configured like the
 archive limits: positive ints keyed by name; an unknown key or anything else
@@ -26,16 +36,30 @@ from ..archive.source_archive import resolve_limits
 from ..exceptions import ArchiveRefused, ReadLimitExceeded
 from ..workbook.cell_address import CellAddress
 from .ods.ns import php_trim
-from .xml import attr_local, stream_xml
+from .xml import attr_local, count_xml, stream_xml
 
-#: Mirrors PHP `ReadLimits::DEFAULTS`; the reasons are in the 0.12.0 CHANGELOG entry.
+#: Mirrors PHP `ReadLimits::DEFAULTS`, where the reason for each is. Four of them
+#: grow with an archive limit the app raised: see `ReadLimits.from_options`.
 DEFAULT_READ_LIMITS: dict[str, int] = {
     "maxRows": 1048576,
     "maxColumns": 16384,
-    "maxCells": 20000000,
+    "maxCells": 5368709,
     "maxSharedStrings": 20000000,
     "maxDataValidations": 100000,
+    "maxRepeatedCells": 250000,
+    "maxRepeatedTextBytes": 268435456,
+    "maxMergedRegions": 100000,
+    "maxColumnDefinitions": 16384,
+    "maxSheets": 10000,
+    "maxElements": 8388608,
+    "maxAttributes": 256,
 }
+
+#: The most ``maxCells`` grows to by itself. An app can still set more.
+MOST_CELLS = 20000000
+
+#: What a part used again counts for at least, so that tiny ones are bounded too.
+_LEAST_REUSED_BYTES = 4096
 
 _CANONICAL = re.compile(r"([A-Z]{1,7})([0-9]{1,15})", re.ASCII)
 _DIGITS = re.compile(r"[0-9]+", re.ASCII)
@@ -49,9 +73,12 @@ class _SheetCount:
         self.rows = 0
         self.columns = 0
         self.cells = 0
+        self.definitions = 0
+        self.merges = 0
         self.seen_cols = False
         self.seen_sheet_data = False
-        self.inside: str | None = None  # "cols" | "sheetData" | None: the depth-1 element we are in
+        self.seen_merges = False
+        self.inside: str | None = None  # "cols" | "sheetData" | "mergeCells" | None: the depth-1 element we are in
         self.in_row = False
 
 
@@ -64,16 +91,29 @@ class ReadLimits:
         self.archive: dict[str, int] = archive if archive is not None else dict(DEFAULT_ARCHIVE_LIMITS)
         self._cells = 0
         self._validations = 0
+        self._repeated_cells = 0
+        self._text_bytes = 0
+        self._merges = 0
+        self._reused_bytes = 0
+        self._parts_read: set[str] = set()
         self._letters: dict[str, int] = {}
 
     @classmethod
     def from_options(cls, limits: Any = None) -> "ReadLimits":
-        """Any of the ten limits, by name (since 0.13.0 the archive limits too).
+        """Any of the limits, by name (since 0.13.0 the archive limits too).
         A read limit that is not a positive int, or a name that is no limit, is
         ``ArchiveRefused("read_limits")``; a bad archive limit is
         ``ArchiveRefused("archive_limits")``. The message names the setting.
         Every key is checked before anything is opened. Mirrors PHP
-        `ReadLimits::from`."""
+        `ReadLimits::from`.
+
+        A limit that is not given has its default, and four defaults are at
+        least a share of an archive limit: ``maxCells`` one for 50 bytes of
+        ``maxExpandedBytes`` (to 20,000,000), ``maxRepeatedTextBytes`` all of it,
+        ``maxElements`` one for 8 bytes of ``maxPartBytes``. No ordinary file is
+        that dense, so these stop a crafted one without asking an app that raised
+        the byte limits for more. ``maxColumnDefinitions`` is at least
+        ``maxColumns``."""
         limits = {} if limits is None else limits
         if not isinstance(limits, dict):
             raise ArchiveRefused("read_limits")
@@ -87,7 +127,18 @@ class ReadLimits:
             if not known or isinstance(value, bool) or not isinstance(value, int) or value < 1:
                 raise ArchiveRefused.bad_setting("read_limits", key, known)
             read[key] = value
-        return cls({**DEFAULT_READ_LIMITS, **read}, resolve_limits(archive))
+        sizes = resolve_limits(archive)
+        resolved = {**DEFAULT_READ_LIMITS, **read}
+        least = {
+            "maxCells": min(MOST_CELLS, sizes["maxExpandedBytes"] // 50),
+            "maxRepeatedTextBytes": sizes["maxExpandedBytes"],
+            "maxElements": sizes["maxPartBytes"] // 8,
+            "maxColumnDefinitions": resolved["maxColumns"],
+        }
+        for key, value in least.items():
+            if key not in read:
+                resolved[key] = max(resolved[key], value)
+        return cls(resolved, sizes)
 
     def max(self, limit: str) -> int:
         return self._limits[limit] if limit in self._limits else self.archive[limit]
@@ -100,6 +151,50 @@ class ReadLimits:
         self._validations += ranges
         _check("maxDataValidations", self._limits["maxDataValidations"], self._validations)
 
+    def sheets(self, count: int) -> None:
+        """The sheets a read is about to build."""
+        _check("maxSheets", self._limits["maxSheets"], count)
+
+    def merged_regions(self, count: int) -> None:
+        """Merged regions about to be built."""
+        self._merges += count
+        _check("maxMergedRegions", self._limits["maxMergedRegions"], self._merges)
+
+    def repeated_cells(self, count: int) -> None:
+        """Cells about to be built that the file does not store one by one; `sheet()` counts them too."""
+        self._repeated_cells += count
+        _check("maxRepeatedCells", self._limits["maxRepeatedCells"], self._repeated_cells)
+
+    def repeated_text(self, count: int) -> None:
+        """Bytes of text (UTF-8) one more use of a shared or repeated text comes to, before it is made."""
+        self._text_bytes += count
+        _check("maxRepeatedTextBytes", self._limits["maxRepeatedTextBytes"], self._text_bytes)
+
+    def part(self, name: str, data: bytes) -> bool:
+        """One part of the package, BEFORE it is parsed. Refuses more elements,
+        or more attributes on one element, than the limits allow: every element
+        of a part becomes a node, used or not. A part read a second time (many
+        sheets may name one part) costs its bytes again, and those count against
+        ``maxExpandedBytes`` as the first reading's did. True when it was read
+        before. Mirrors PHP `ReadLimits::part`."""
+        if name in self._parts_read:
+            self._reused_bytes += max(len(data), _LEAST_REUSED_BYTES)
+            if self._reused_bytes > self.archive["maxExpandedBytes"]:
+                raise ArchiveRefused("archive_limit", "maxExpandedBytes", self.archive["maxExpandedBytes"], self._reused_bytes)
+            return True
+        self._parts_read.add(name)
+        self.elements(data)
+        return False
+
+    def elements(self, data: bytes) -> None:
+        """The elements of one part and the attributes of each, against the limits, before it is parsed."""
+        count_xml(
+            data,
+            self._limits["maxElements"],
+            self._limits["maxAttributes"],
+            lambda limit, count: _check(limit, self._limits[limit], count),
+        )
+
     def sheet(self, rows: int, columns: int, cells: int) -> None:
         """One sheet's extent and cell count, checked in order: rows, columns, cells."""
         _check("maxRows", self._limits["maxRows"], rows)
@@ -107,7 +202,7 @@ class ReadLimits:
         self._cells += cells
         _check("maxCells", self._limits["maxCells"], self._cells)
 
-    def worksheet_part(self, xml: bytes | str | None) -> None:
+    def worksheet_part(self, xml: bytes | str | None, again: bool = False) -> None:
         """Count a worksheet part BEFORE it is parsed: the highest row a
         `<row r>` or a cell uses, the highest column a cell or a `<col max>`
         uses, and every `<c>`. Streams the part (`stream_xml`), building no
@@ -128,14 +223,19 @@ class ReadLimits:
                     count.inside, count.seen_cols = "cols", True
                 elif name == "sheetData" and not count.seen_sheet_data:
                     count.inside, count.seen_sheet_data = "sheetData", True
+                elif name == "mergeCells" and not count.seen_merges:
+                    count.inside, count.seen_merges = "mergeCells", True
                 return
             if depth == 2:
                 count.in_row = False
                 if count.inside == "cols" and name == "col":
+                    count.definitions += 1
                     count.columns = max(count.columns, _number(attr_local(attrib, "max")))
                 elif count.inside == "sheetData" and name == "row":
                     count.rows = max(count.rows, _number(attr_local(attrib, "r")))
                     count.in_row = True
+                elif count.inside == "mergeCells" and name == "mergeCell":
+                    count.merges += 1
                 return
             if depth != 3 or not count.in_row or name != "c":
                 return
@@ -146,6 +246,10 @@ class ReadLimits:
 
         stream_xml(xml, 3, visit)
         self.sheet(count.rows, count.columns, count.cells)
+        if again:
+            self.repeated_cells(count.cells)
+        _check("maxColumnDefinitions", self._limits["maxColumnDefinitions"], count.definitions)
+        self.merged_regions(count.merges)
 
     def shared_strings_part(self, xml: bytes | str | None) -> None:
         """Count a shared-strings part's `si` entries BEFORE it is parsed.
@@ -174,6 +278,11 @@ class ReadLimits:
             return max(columns, col_index + 1), max(rows, int(m.group(2)))
         at = address(ref)
         return (columns, rows) if at is None else (max(columns, at[0] + 1), max(rows, at[1]))
+
+
+def text_bytes(*texts: Any) -> int:
+    """The bytes of text in one cell, as `ReadLimits.repeated_text` counts them."""
+    return sum(len(text.encode("utf-8", "surrogatepass")) for text in texts if isinstance(text, str))
 
 
 def address(value: str) -> tuple[int, int] | None:

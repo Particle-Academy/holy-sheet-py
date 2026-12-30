@@ -17,7 +17,7 @@ from typing import Any
 
 from ..helpers.php import is_numeric_string
 
-_SAMPLE_SIZE = 50
+SAMPLE_SIZE = 50
 
 _ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _ISO_DATETIME = re.compile(
@@ -98,7 +98,7 @@ def _non_null_sample(values: list[Any]) -> list[Any]:
         if value is None:
             continue
         out.append(value)
-        if len(out) >= _SAMPLE_SIZE:
+        if len(out) >= SAMPLE_SIZE:
             break
     return out
 

@@ -292,10 +292,14 @@ hint, and `IFERROR` is not in it (guard with `IF` instead).
   as does a formula's cached error in `computedValue`.
 - **Limits.** Every limit a read enforces is an option: `maxArchiveBytes`,
   `maxEntries`, `maxPartBytes`, `maxExpandedBytes`, `maxCompressionRatio`, `maxRows`,
-  `maxColumns`, `maxCells`, `maxSharedStrings`, `maxDataValidations`. A refusal (`ReadLimitExceeded`, or
+  `maxColumns`, `maxCells`, `maxSharedStrings`, `maxDataValidations`, `maxRepeatedCells`,
+  `maxRepeatedTextBytes`, `maxMergedRegions`, `maxColumnDefinitions`, `maxSheets`, `maxElements`,
+  `maxAttributes`. A refusal (`ReadLimitExceeded`, or
   `ArchiveRefused` with reason `archive_limit`) names the limit, its maximum and what
   the file needs, e.g. `maxPartBytes is 67,108,864; this file needs at least 275,497,997`.
   Report that to the person; do not raise a limit on your own, it is the host's setting.
+  An `.ods` with one value or one row repeated over more than 250,000 cells is past
+  `maxRepeatedCells` at its default.
   A file with a `DOCTYPE` in any part, or a macro-enabled `.xltm` template, is
   refused, never read. A macro-enabled `.xlsm` workbook is read; its macros are ignored.
 - `Agent::convertTemplate($bytesOrPath, $to)` turns an `.xltx` / `.ots` template into

@@ -29,6 +29,9 @@ class StylesParser:
         fills = _parse_fills(root)
         borders = _parse_borders(root)
 
+        # Each code is read once, however many formats use it: a code can be as
+        # long as the file, and a million formats can name the same one.
+        codes: dict[int, tuple[str | None, dict[str, Any] | None, bool]] = {}
         xfs: list[CellFormat | None] = []
         for xf in find_all(find(root, "cellXfs"), "xf"):
             font_id = _int_attr(xf, "fontId", 0)
@@ -42,17 +45,19 @@ class StylesParser:
             font = fonts[font_id] if font_id < len(fonts) else None
             fill = fills[fill_id] if fill_id < len(fills) else None
             border = borders[border_id] if border_id < len(borders) else None
-            custom_code = num_fmts.get(num_fmt_id, NumFmtParser.builtin(num_fmt_id))
-            num_fmt = NumFmtParser.parse(custom_code)
+            if num_fmt_id not in codes:
+                code = num_fmts.get(num_fmt_id, NumFmtParser.builtin(num_fmt_id))
+                codes[num_fmt_id] = (code, NumFmtParser.parse(code), code is not None and _is_foreign_code(code))
+            custom_code, num_fmt, is_foreign = codes[num_fmt_id]
             # A code no displayFormat describes is kept verbatim, so it is
             # reported (and written back) rather than silently lost.
-            foreign = custom_code if num_fmt is None and custom_code is not None and _is_foreign_code(custom_code) else None
+            foreign = custom_code if num_fmt is None and is_foreign else None
             # A date keeps the layout it has in the file.
             date = (num_fmt or {}).get("displayFormat")
             if date in DATE_CODES and custom_code is not None:
                 if num_fmt_id not in num_fmts and num_fmt_id in LOCALE_DATES:
                     num_fmt = {**(num_fmt or {}), "builtinFormat": num_fmt_id}
-                elif custom_code != DATE_CODES[date] and _is_foreign_code(custom_code):
+                elif custom_code != DATE_CODES[date] and is_foreign:
                     foreign = custom_code
 
             # Index 0 is Excel's unformatted base; keeping it as None (rather
@@ -70,8 +75,10 @@ class StylesParser:
 def _is_foreign_code(code: str) -> bool:
     """Whether a code is one to keep. Excel's own limit is 255 characters, and so
     is the validator's: a longer one is no format, and is left out."""
+    if len(code) > 255:
+        return False
     trimmed = php_trim(code)
-    return trimmed != "" and ascii_lower(trimmed) != "general" and len(code) <= 255 and len(code.encode("utf-8")) <= 255
+    return trimmed != "" and ascii_lower(trimmed) != "general" and len(code.encode("utf-8")) <= 255
 
 
 def _parse_num_fmts(root: Element) -> dict[int, str]:
