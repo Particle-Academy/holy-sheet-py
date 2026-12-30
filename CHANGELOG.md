@@ -20,6 +20,22 @@ what moved.
   the letters of any currency, and `A$`, `C$` and `CHF`, which had the same
   fault. Files saved from such a reading by an earlier version do say dollars;
   read the original again if you still have it.
+- **A very small number keeps its value.** `1.5e-20` was written as 0, and numbers
+  below 0.005 could lose digits. Where that happened they are written with an
+  exponent now, as spreadsheet applications write them. Every other number is
+  written as before.
+  Nothing to do.
+- **`displayFormat: "text"` is written**, as the text format of a spreadsheet, so
+  what is typed into that cell stays as typed. `decimals` without a
+  `displayFormat` is written too (`0.00`). Both were left out of the file. Nothing
+  to do.
+- **More of Excel's built-in formats are read.** The accounting and currency
+  formats (ids 5 to 8 and 41 to 44) come back as `number` with their decimal
+  places: the file does not say which currency they mean, so none is named.
+  Scientific, fraction and bracketed formats (11 to 13, 37, 38, 48) come back as
+  `formatCode`. All of them were dropped. Nothing to do.
+- A number format with more than 10 decimal places comes back as `formatCode`. It
+  came back with a `decimals` that `validate()` refuses. Nothing to do.
 - **Excel's own currency formats keep their currency.** `[$NZD] #,##0.00`,
   `[$NZ$-1409]#,##0.00`, `#,##0.00 [$€-407]` and `#,##0.00 "€"` come back as
   `formatCode`, with `currency` beside it when the format is certain about it.
@@ -41,6 +57,9 @@ what moved.
 
 ### Security
 
+- The decimal places an `.ods` file gives a number format are limited to 10. A
+  hostile file could ask for billions, and writing the result again then used
+  that much memory. Nothing to do.
 - A number format made of many unclosed brackets no longer takes a time that
   grows with the square of its length to read (100,000 brackets took 9
   seconds in Node). Nothing to do.

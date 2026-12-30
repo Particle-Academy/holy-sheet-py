@@ -16,6 +16,7 @@ sources of xlsx diff noise and all three engines deliberately skip them.
 from __future__ import annotations
 
 import io
+import math
 import zipfile
 from datetime import datetime, timezone
 
@@ -515,5 +516,11 @@ def _number_text(value: Any) -> str:
         # NaN / Infinity have no `<v>` representation -- "NaN" in a cell is a
         # corrupt sheet, not a big number. format_float maps them to 0, which is
         # what PHP's number_format does.
-        return format_float(value)
+        text = format_float(value)
+        # 14 places are not enough for a number close to zero: 1.5e-20 was
+        # written as 0. Such a number is written with an exponent.
+        if math.isfinite(value) and abs(float(text) - value) > abs(value) * 1e-12:
+            digits, exponent = f"{value:.14e}".split("e")
+            return f"{digits.rstrip('0').rstrip('.')}E{int(exponent)}"
+        return text
     return str(value) or "0"  # pragma: no cover - the normalizer stringifies anything else

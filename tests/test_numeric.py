@@ -104,7 +104,7 @@ def test_a_bool_never_lands_in_a_numeric_cell() -> None:
 
 def test_rounds_ties_at_the_fourteenth_decimal_away_from_zero() -> None:
     """`f"{v:.14f}"` would write ...812 here. PHP writes ...813."""
-    assert "<v>0.00003051757813</v>" in cell_xml_for(3.0517578125e-05)
+    assert "<v>1.00003051757813</v>" in cell_xml_for(1.000030517578125)
 
 
 def test_an_int_beyond_the_php_int_range_is_written_as_a_float() -> None:

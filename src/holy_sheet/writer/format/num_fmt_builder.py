@@ -28,8 +28,14 @@ class NumFmtBuilder:
         display = fmt.display_format
         decimals = fmt.decimals
 
-        if display is None or display in ("auto", "text"):
-            return None
+        # Excel's own code for text: what is typed into the cell stays as typed.
+        if display == "text":
+            return "@"
+        if display is None or display == "auto":
+            # Decimal places alone round what is shown. A `formatCode` has its own.
+            if decimals is None or (display is None and fmt.format_code):
+                return None
+            return "0." + "0" * decimals if decimals > 0 else "0"
         if display == "number":
             return _number_format(decimals)
         if display == "percentage":

@@ -203,7 +203,8 @@ class OdsStyles:
             places = ns.attr(number, ns.NUMBER, "decimal-places")
             if places is None:
                 places = ns.attr(number, ns.NUMBER, "min-decimal-places")
-            decimals = ns.php_int(places) if places is not None else None
+            # Bounded: the writer writes one zero for each.
+            decimals = max(0, min(10, ns.php_int(places))) if places is not None else None
 
         kind = ns.local(el)
         if kind == "number-style":

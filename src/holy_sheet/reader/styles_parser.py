@@ -42,12 +42,8 @@ class StylesParser:
             font = fonts[font_id] if font_id < len(fonts) else None
             fill = fills[fill_id] if fill_id < len(fills) else None
             border = borders[border_id] if border_id < len(borders) else None
-            custom_code = num_fmts.get(num_fmt_id)
-            num_fmt = (
-                NumFmtParser.parse(custom_code)
-                if custom_code is not None
-                else NumFmtParser.parse_builtin(num_fmt_id)
-            )
+            custom_code = num_fmts.get(num_fmt_id, NumFmtParser.builtin(num_fmt_id))
+            num_fmt = NumFmtParser.parse(custom_code)
             # A code no displayFormat describes is kept verbatim, so it is
             # reported (and written back) rather than silently lost.
             foreign = custom_code if num_fmt is None and custom_code is not None and _is_foreign_code(custom_code) else None

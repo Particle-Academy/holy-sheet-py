@@ -29,6 +29,12 @@ _BUILTIN = {
     2: "0.00",
     3: "#,##0",
     4: "#,##0.00",
+    # 5 to 8, 42 and 44 are the currency of whoever opens the file, which the
+    # file does not name. They read as the numbers they are.
+    5: "#,##0",
+    6: "#,##0",
+    7: "#,##0.00",
+    8: "#,##0.00",
     9: "0%",
     10: "0.00%",
     11: "0.00E+00",
@@ -47,6 +53,10 @@ _BUILTIN = {
     38: "#,##0 ;[Red](#,##0)",
     39: "#,##0.00;(#,##0.00)",
     40: "#,##0.00;[Red](#,##0.00)",
+    41: "#,##0",
+    42: "#,##0",
+    43: "#,##0.00",
+    44: "#,##0.00",
     45: "mm:ss",
     46: "[h]:mm:ss",
     47: "mmss.0",
@@ -120,6 +130,17 @@ _DECIMALS = re.compile(r"0\.(0+)")
 class NumFmtParser:
     @staticmethod
     def parse(format_code: str | None) -> dict[str, Any] | None:
+        parsed = NumFmtParser._describe(format_code)
+        # `decimals` goes to 10. A code with more is kept as it is.
+        return None if parsed is not None and parsed.get("decimals", 0) > 10 else parsed
+
+    @staticmethod
+    def builtin(num_fmt_id: int) -> str | None:
+        """The code of a built-in number format, or None for an id that has none."""
+        return _BUILTIN.get(num_fmt_id)
+
+    @staticmethod
+    def _describe(format_code: str | None) -> dict[str, Any] | None:
         if format_code is None:
             return None
         code = format_code
