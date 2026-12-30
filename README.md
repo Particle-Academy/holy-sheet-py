@@ -295,7 +295,8 @@ the format and comment, `null` clears those), `clear_cell`, `insert_rows`,
 Schema for one of them, to validate stored ops or to hand an LLM as a tool.
 
 Row and column ops move cells, merged regions and column widths; they do not
-rewrite formula text. After a column insert or delete, `columnWidths` has
+rewrite formula text. `rename_sheet` and `remove_sheet` do: what names the
+sheet follows the new name, or says `#REF!`. After a column insert or delete, `columnWidths` has
 integer keys, the keys `describe()` returns, even where the schema came from
 JSON with string keys.
 

@@ -59,8 +59,20 @@ class SheetOpSchema:
             _variant("insert_columns", {"sheet": sheet(), "at": position(), "count": count()}, ["sheet", "at", "count"], "Insert columns before 1-based column `at` (A = 1); cells, merges and widths move right."),
             _variant("delete_columns", {"sheet": sheet(), "at": position(), "count": count()}, ["sheet", "at", "count"], "Delete columns starting at 1-based column `at`; cells, merges and widths move left."),
             _variant("add_sheet", {"index": {"type": "integer", "minimum": 0}, "sheet": obj()}, ["index", "sheet"], "Insert a sheet at a 0-based position."),
-            _variant("remove_sheet", {"sheet": sheet()}, ["sheet"], "Remove a sheet by name."),
-            _variant("rename_sheet", {"sheet": sheet(), "name": sheet()}, ["sheet", "name"], "Rename a sheet."),
+            _variant(
+                "remove_sheet",
+                {"sheet": sheet()},
+                ["sheet"],
+                "Remove a sheet by name. What refers to it (formulas, chart ranges, dropdown sources, "
+                "defined names) then says #REF!.",
+            ),
+            _variant(
+                "rename_sheet",
+                {"sheet": sheet(), "name": sheet()},
+                ["sheet", "name"],
+                "Rename a sheet. What refers to it (formulas, chart ranges, dropdown sources, "
+                "defined names) follows.",
+            ),
             _variant("move_sheet", {"sheet": sheet(), "toIndex": {"type": "integer", "minimum": 0}}, ["sheet", "toIndex"], "Move a sheet to a 0-based position."),
             _variant("replace_sheet", {"sheet": sheet(), "data": obj()}, ["sheet", "data"], "Replace one sheet whole."),
             _variant(

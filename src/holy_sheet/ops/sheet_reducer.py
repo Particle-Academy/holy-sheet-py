@@ -25,6 +25,9 @@ The row and column ops move cells, merged regions and column widths. They do
 not rewrite formula text: a formula that should follow an inserted row is a
 change to that cell, and a diff records it as one.
 
+A sheet is only known by its name, so `rename_sheet` and `remove_sheet` do
+change what names it: see `_sheet_references.py`.
+
 ## `columnWidths` keys
 
 JSON object keys arrive as strings (`{"0": 120}`); PHP's `json_decode` makes
@@ -65,6 +68,7 @@ from ._php_array import (
     values,
     writable,
 )
+from ._sheet_references import retarget
 from .sheet_op_schema import SheetOpSchema
 
 #: Sheet keys the granular ops address. A sheet with any other key is authored form.
@@ -158,11 +162,14 @@ def apply_shared(schema: Any, op: Any) -> Any:
     case = op_type
 
     if case == "remove_sheet":
+        schema = retarget({**writable(schema), "sheets": sheets}, at, None)
+        sheets = list(schema["sheets"])
         del sheets[at]
     elif case == "rename_sheet":
-        renamed = dict(sheets[at])
-        renamed["name"] = php_string_cast(get(op, "name", sheets[at]["name"]))
-        sheets[at] = renamed
+        name = php_string_cast(get(op, "name", sheets[at]["name"]))
+        schema = retarget({**writable(schema), "sheets": sheets}, at, name)
+        sheets = list(schema["sheets"])
+        sheets[at] = {**sheets[at], "name": name}
     elif case == "move_sheet":
         moved = sheets.pop(at)
         to = max(0, min(len(sheets), _position(op, "toIndex", at)))

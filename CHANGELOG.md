@@ -12,6 +12,33 @@ what moved.
 
 ## [Unreleased]
 
+### Changed
+
+- **BREAKING (what two ops do):** `rename_sheet` and `remove_sheet` now also
+  change what refers to the sheet. See Fixed. What to do: nothing, if you apply
+  an op once and keep the result. If you store op lists and replay them, a
+  stored rename or removal now gives workbooks whose formulas follow, which
+  the old replay did not; a later op in the list that writes the old formula
+  still wins. If you corrected the formulas yourself after a rename, that code
+  finds nothing left to correct.
+
+### Fixed
+
+- `rename_sheet` left everything on the old name: `=Data!B1*2` went on asking
+  for a sheet that was gone. Formulas on every sheet, chart ranges, the source
+  of a dropdown, defined names and `activeSheet` now follow the new name, with
+  quotes where the name needs them (`'Q1 data'!B1`). Text that mentions the
+  sheet stays as it is.
+- `remove_sheet` leaves `#REF!` where the sheet was read (`=#REF!B1*2`), as a
+  spreadsheet application does, and drops the stored result of those cells.
+  Before, a sheet added later under the same name was read in its place. A
+  dropdown that took its choices from the removed sheet does not pass
+  `validate()` until it has another source, as before.
+- A formula with `#REF!` in it is reported by `lint()` as `#REF!`, with a hint
+  that says so. It was `#NAME?`.
+- A chart range on a removed sheet (`#REF!$B$1:$B$3`) is read and written as it
+  is, not as a sheet called `#REF`.
+
 ## [0.15.0] - 2026-12-30
 
 ### Added

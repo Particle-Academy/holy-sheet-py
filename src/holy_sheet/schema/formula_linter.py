@@ -237,6 +237,18 @@ class FormulaLinter:
                 tokens.append(("IDENT", src[start:i]))
                 continue
 
+            # #REF!A1, a reference whose sheet was removed. Read as a sheet that
+            # cannot be there ("?" is not allowed in a name), so it is #REF!
+            # where it is used and nothing in the IF branch not taken.
+            if char == "#" and src[i : i + 5].upper() == "#REF!":
+                i += 5
+                # SUM(#REF!A1:#REF!B2) is one range on one lost sheet.
+                if not tokens or tokens[-1] != ("OP", ":"):
+                    tokens += [("SHEET", "#REF?"), ("OP", "!")]
+                if i >= length or not (src[i] in _ALPHA or src[i] == "$"):
+                    tokens.append(("IDENT", "A1"))
+                continue
+
             if i + 1 < length and src[i : i + 2] in ("<=", ">=", "<>"):
                 tokens.append(("OP", src[i : i + 2]))
                 i += 2
@@ -781,6 +793,11 @@ class FormulaLinter:
         "A cell doesn't exist" sends an agent to check column letters in a sheet
         it never created.
         """
+        if "#REF!" in formula.upper():
+            return (
+                "The formula says #REF! where it read a sheet or cells that have since been removed. "
+                "Refer to cells that are in the workbook."
+            )
         for match in _SHEET_REFS.finditer(formula):
             name = _clean_sheet_name(match.group(1))
             if name.lower() not in self._sheet_names:
