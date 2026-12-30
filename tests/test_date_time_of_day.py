@@ -82,6 +82,21 @@ def test_writes_a_stored_formula_result_with_its_type(result: dict[str, Any]) ->
     assert back == result["value"] and type(back) is type(result["value"])
 
 
+@pytest.mark.parametrize("row", FIXTURE["formulas"], ids=lambda r: ascii(r["formula"]))
+def test_returns_the_result_of_a_formula_as_the_same_kind_of_value(row: dict[str, Any]) -> None:
+    cells = {"A1": {"value": 7}, "B1": {"formula": row["formula"], "computedValue": row["value"]}}
+    data = to_bytes({"sheets": [{"name": "S", "cells": cells}]})
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        xml = archive.read("xl/worksheets/sheet1.xml").decode("utf-8")
+    assert f'<c r="B1" t="{row["type"]}"' in xml
+    schema = read(data)
+    cell = schema["sheets"][0]["cells"]["B1"]
+    assert cell["formula"] == row["formula"]
+    assert cell["computedValue"] == row["value"] and type(cell["computedValue"]) is type(row["value"])
+    # And once more, as a file that is opened and saved.
+    assert read(to_bytes(schema))["sheets"] == schema["sheets"]
+
+
 @pytest.mark.parametrize("case", FIXTURE["ods"], ids=lambda c: c["what"])
 def test_keeps_the_layout_of_a_date_in_an_ods_file(case: dict[str, Any]) -> None:
     schema = read(

@@ -216,6 +216,10 @@ def _written_currency(code: str) -> str | None:
         if text not in _SYMBOL_TO_ISO and _LETTERS.fullmatch(text) is None:
             return None
         iso, token = _SYMBOL_TO_ISO.get(text, text[:3]), code[: end + 1]
+        # `"CHF "#,##0`: the writer has a sign for this one, so it would show as
+        # something else (`CHF5`, `$5` for `"USD "`). The code is kept.
+        if text not in _SYMBOL_TO_ISO and (iso == "CNY" or iso in _SYMBOL_TO_ISO.values()):
+            return None
     elif code.startswith("[$¥-804]"):
         iso, token = "CNY", "[$¥-804]"
     else:

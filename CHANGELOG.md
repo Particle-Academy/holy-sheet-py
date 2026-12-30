@@ -37,7 +37,9 @@ what moved.
   saved again as US dollars. Every currency the writer can write now reads back:
   the letters of any currency, and `A$`, `C$` and `CHF`, which had the same
   fault. Files saved from such a reading by an earlier version do say dollars;
-  read the original again if you still have it.
+  read the original again if you still have it. `"CHF "#,##0.00` and `"USD "#,##0`,
+  with a space, come back as `formatCode` with their `currency` beside it, because
+  the writer's own format for those currencies looks different.
 - **A very small number keeps its value.** `1.5e-20` was written as 0, and numbers
   below 0.005 could lose digits. Where that happened they are written with an
   exponent now, as spreadsheet applications write them. Every other number is
