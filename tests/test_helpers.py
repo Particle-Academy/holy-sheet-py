@@ -121,10 +121,9 @@ class TestFromCsv:
         schema = holy_sheet.from_csv("a,b")
         assert schema["sheets"][0]["columns"][0]["header"] == "a"
 
-    def test_coerces_numeric_strings_the_way_php_does(self) -> None:
-        """"1e5" is 100000, not 1 -- and "007" is the integer 7."""
-        schema = holy_sheet.from_csv("V\n1e5\n007")
-        assert schema["sheets"][0]["rows"] == [[100000.0], [7]]
+    def test_keeps_a_field_a_number_would_change(self) -> None:
+        schema = holy_sheet.from_csv("V\n1e5\n007\n12")
+        assert schema["sheets"][0]["rows"] == [[{"value": "1e5"}], [{"value": "007"}], [12]]
 
     def test_handles_an_empty_csv(self) -> None:
         schema = holy_sheet.from_csv("")

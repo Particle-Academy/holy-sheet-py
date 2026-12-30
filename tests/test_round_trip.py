@@ -89,4 +89,4 @@ def test_does_not_take_an_unbounded_number_of_decimal_places_from_an_ods() -> No
             '<style:style style:name="ce1" style:family="table-cell" style:data-style-name="N1"/>',
         )
     )
-    assert schema["sheets"][0]["cells"]["A1"]["format"] == {"displayFormat": "number", "decimals": 10}
+    assert schema["sheets"][0]["cells"]["A1"]["format"] == {"formatCode": "0.0000000000"}

@@ -166,4 +166,8 @@ def _all_match(sample: list[Any], pattern: re.Pattern[str]) -> bool:
 
 
 def _all_stringish(sample: list[Any]) -> bool:
-    return all(isinstance(value, str) for value in sample)
+    # An object cell with text in it is text: `{"value": "007"}`.
+    return all(
+        isinstance(value.get("value") if isinstance(value, dict) and value.get("formula") is None else value, str)
+        for value in sample
+    )

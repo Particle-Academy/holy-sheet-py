@@ -46,6 +46,8 @@ Module-level functions, no class to instantiate:
   default, `"promote"`, writes a bare string starting with `=` as a formula;
   `"explicit"` writes it as text, so only a `{"formula": ...}` cell is one.
 - Build from data: `from_array`, `from_csv`; `to_csv` for one portable table.
+  `from_csv` keeps a field as text unless the number is written the same way
+  (`007`, `=A1` stay text, as object cells).
 - Versions: `diff`, `reduce`, `op_schema`, `equivalent`.
 - Templates: `convert_template`, or the CLI
   `holy-sheet template:convert budget.xltx budget.xlsx`.

@@ -29,12 +29,12 @@ _BUILTIN = {
     2: "0.00",
     3: "#,##0",
     4: "#,##0.00",
-    # 5 to 8, 42 and 44 are the currency of whoever opens the file, which the
-    # file does not name. They read as the numbers they are.
-    5: "#,##0",
-    6: "#,##0",
-    7: "#,##0.00",
-    8: "#,##0.00",
+    # 5 to 8, 42 and 44 show the currency of whoever opens the file, which the
+    # file does not name. These are the same formats without the sign.
+    5: "#,##0 ;(#,##0)",
+    6: "#,##0 ;[Red](#,##0)",
+    7: "#,##0.00;(#,##0.00)",
+    8: "#,##0.00;[Red](#,##0.00)",
     9: "0%",
     10: "0.00%",
     11: "0.00E+00",
@@ -53,10 +53,10 @@ _BUILTIN = {
     38: "#,##0 ;[Red](#,##0)",
     39: "#,##0.00;(#,##0.00)",
     40: "#,##0.00;[Red](#,##0.00)",
-    41: "#,##0",
-    42: "#,##0",
-    43: "#,##0.00",
-    44: "#,##0.00",
+    41: r'_(* #,##0_);_(* \(#,##0\);_(* "-"_);_(@_)',
+    42: r'_(* #,##0_);_(* \(#,##0\);_(* "-"_);_(@_)',
+    43: r'_(* #,##0.00_);_(* \(#,##0.00\);_(* "-"??_);_(@_)',
+    44: r'_(* #,##0.00_);_(* \(#,##0.00\);_(* "-"??_);_(@_)',
     45: "mm:ss",
     46: "[h]:mm:ss",
     47: "mmss.0",
@@ -123,7 +123,7 @@ _BODY = re.compile(r"#,##0(?:\.0+)?")
 _PHP_TRIM = " \t\n\r\0\x0b"
 _DATE_TOKEN = re.compile(r"[ymd]", re.IGNORECASE)
 _TIME_TOKEN = re.compile(r"[hHsS]")
-_PLAIN_NUMBER = re.compile(r"^#?,?#?#?0(\.0+)?$")
+_WRITTEN_NUMBER = re.compile(r"(#,##0(?:\.0+)?|0(?:\.0+)?%)(?:;-\1)?")
 _DECIMALS = re.compile(r"0\.(0+)")
 
 
@@ -151,16 +151,16 @@ class NumFmtParser:
         if _looks_like_date(code):
             return {"displayFormat": "datetime" if _has_time_component(code) else "date"}
 
-        # Not a "%" that is text or padding: `"5% "0` is a plain number.
-        if "%" in _scan(code)[0]:
-            return {"displayFormat": "percentage", "decimals": _decimals_after(code)}
+        # A number or a percentage exactly as NumFmtBuilder writes it. A negative
+        # section that only repeats it behind a minus shows the same.
+        written = _WRITTEN_NUMBER.fullmatch(code)
+        if written is not None:
+            kind = "percentage" if written.group(1).endswith("%") else "number"
+            return {"displayFormat": kind, "decimals": _decimals_after(code)}
 
         currency = _written_currency(code)
         if currency is not None:
             return {"displayFormat": "currency", "decimals": _decimals_after(code), "currency": currency}
-
-        if _PLAIN_NUMBER.match(code.split(";")[0]):
-            return {"displayFormat": "number", "decimals": _decimals_after(code)}
 
         return None
 
@@ -213,12 +213,9 @@ def _written_currency(code: str) -> str | None:
         if end == -1:
             return None
         text = code[1:end]
-        # A sign the writer has, whatever number format follows it.
-        if text in _SYMBOL_TO_ISO:
-            return _SYMBOL_TO_ISO[text]
-        if _LETTERS.fullmatch(text) is None:
+        if text not in _SYMBOL_TO_ISO and _LETTERS.fullmatch(text) is None:
             return None
-        iso, token = text[:3], code[: end + 1]
+        iso, token = _SYMBOL_TO_ISO.get(text, text[:3]), code[: end + 1]
     elif code.startswith("[$¥-804]"):
         iso, token = "CNY", "[$¥-804]"
     else:

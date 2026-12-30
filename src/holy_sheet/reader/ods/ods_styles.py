@@ -74,7 +74,7 @@ class OdsStyles:
         elif value_type == "time":
             data = {"displayFormat": "datetime"}
         elif value_type == "percentage":
-            if display != "percentage":
+            if display != "percentage" and "%" not in ((data or {}).get("formatCode") or ""):
                 data = {"displayFormat": "percentage", **({"decimals": data["decimals"]} if data and data.get("decimals") is not None else {})}
         elif value_type == "currency":
             # Only when the file names the currency. Without a name the style's
@@ -193,7 +193,7 @@ class OdsStyles:
             if condition in ("value()>=0", "value()>0"):
                 mapped = self._data_format(ns.attr(mapping, ns.STYLE, "apply-style-name") or "", depth + 1)
                 if mapped is not None:
-                    return mapped
+                    return self._signed_format(el, mapped)
 
         parts = ns.children_in(el, ns.NUMBER)
         names = [ns.local(p) for p in parts]
@@ -221,10 +221,9 @@ class OdsStyles:
                     return {"displayFormat": "currency", "decimals": decimals if decimals is not None else 0, "currency": iso}
             if number is None:
                 return None
-            # A number with no decimal places set is "General".
-            return {"displayFormat": "auto"} if decimals is None else {"displayFormat": "number", "decimals": decimals}
+            return _exactly(el, {"displayFormat": "number", "decimals": decimals if decimals is not None else 0})
         if kind == "percentage-style":
-            return {"displayFormat": "percentage", "decimals": decimals if decimals is not None else 0}
+            return _exactly(el, {"displayFormat": "percentage", "decimals": decimals if decimals is not None else 0})
         if kind == "currency-style":
             places = decimals if decimals is not None else 0
             element = next((p for p in parts if ns.local(p) == "currency-symbol"), None)
@@ -239,7 +238,7 @@ class OdsStyles:
                 )
                 if iso is not None:
                     return {"displayFormat": "currency", "decimals": places, "currency": iso}
-                code = _code_of(parts, places)
+                code = _code_of(el, places)
                 if code is not None:
                     return {"formatCode": code, "decimals": places}
             return {"displayFormat": "number", "decimals": places}
@@ -252,6 +251,50 @@ class OdsStyles:
         if kind == "text-style":
             return {"displayFormat": "text"}
         return None  # boolean-style, and anything newer than this reader
+
+    def _signed_format(self, el: Element, positive: dict[str, Any]) -> dict[str, Any]:
+        """A number or percentage style whose negatives (and zeros) have a style of
+        their own, as a code with a section for each: `#,##0;(#,##0)`. A negative
+        that is the positive behind a minus needs none."""
+        if ns.local(el) not in _NUMERIC_STYLES or positive.get("currency") is not None:
+            return positive
+        maps: dict[str, Element | None] = {}
+        for mapping in ns.children_in(el, ns.STYLE):
+            if ns.local(mapping) != "map":
+                continue
+            condition = _PCRE_SPACE.sub("", ns.attr(mapping, ns.STYLE, "condition") or "")
+            if maps.get(condition) is None:
+                maps[condition] = self._data_styles.get(ns.attr(mapping, ns.STYLE, "apply-style-name") or "")
+        if maps.get("value()>=0") is not None:
+            sections = [maps["value()>=0"], el]
+        else:
+            sections = [maps.get("value()>0"), maps.get("value()<0"), el]
+
+        codes: list[str] = []
+        for i, section in enumerate(sections):
+            code = _code_of(section) if section is not None and ns.local(section) in _NUMERIC_STYLES else None
+            if section is None or not code:
+                return positive
+            color = ns.attr(ns.child(section, ns.STYLE, "text-properties"), ns.FO, "color") if i > 0 else None
+            codes.append(("[Red]" if color is not None and color.lower() == "#ff0000" else "") + code)
+        if len(codes) == 2 and codes[1] == '"-"' + codes[0]:
+            return positive
+        joined = ";".join(codes)
+        return {"formatCode": joined, "decimals": positive.get("decimals") or 0} if len(joined.encode("utf-8")) <= 255 else positive
+
+
+_NUMERIC_STYLES = ("number-style", "percentage-style")
+
+
+def _exactly(el: Element, fallback: dict[str, Any]) -> dict[str, Any]:
+    """A number or percentage style as the displayFormat that shows the same, or
+    else as its number-format code: one without a thousands separator is not
+    `number`, which has one. `fallback` is for a style too long to be a code."""
+    code = _code_of(el)
+    if code is None:
+        return fallback
+    # The places too, for a cell whose value says it is a percentage or a currency.
+    return NumFmtParser.parse(code) or {"formatCode": code, "decimals": fallback["decimals"]}
 
 
 def _first(chain: list[Element], properties: str, namespace: str, name: str) -> str | None:
@@ -321,16 +364,26 @@ def _hex(value: str) -> str | None:
     return "#" + match.group(1).upper() if match else None
 
 
-def _code_of(parts: list[Element], decimals: int) -> str | None:
-    """A currency style as the number-format code that shows the same thing: its
-    texts and sign as literals around the number, in the order they stand."""
+def _code_of(el: Element, places: int | None = None) -> str | None:
+    """A data style as the number-format code that shows the same thing: its texts
+    and sign as literals around the number, in the order they stand. None for one
+    no code of this kind describes. `places` is the decimal places of a number that
+    sets none; None shows it as General does."""
+    percent = ns.local(el) == "percentage-style"
+    is_percent = False
     code = ""
-    for part in parts:
+    for part in ns.children_in(el, ns.NUMBER):
         kind = ns.local(part)
+        if kind in ("scientific-number", "fraction"):
+            return None
         if kind in ("text", "currency-symbol"):
             # A literal cannot hold a quote; nothing else in it is special.
             text = ns.own_text(part).replace('"', "")
             sign = ns.php_trim(text)
+            if percent and sign == "%":
+                code += "%" if text == "%" else '" "%'
+                is_percent = True
+                continue
             if kind == "currency-symbol" and sign in SHARED_SIGNS:
                 # Quoted, a `$` would be read back as US dollars.
                 code += f"[${sign}]"
@@ -338,7 +391,22 @@ def _code_of(parts: list[Element], decimals: int) -> str | None:
                 # Neighbouring texts are one literal.
                 code = f'{code[:-1]}{text}"' if code.endswith('"') else f'{code}"{text}"'
         elif kind == "number":
-            code += "#,##0" if ns.attr(part, ns.NUMBER, "grouping") == "true" else "0"
+            least = ns.attr(part, ns.NUMBER, "min-decimal-places")
+            given = ns.attr(part, ns.NUMBER, "decimal-places")
+            given = least if given is None else given
+            integers = ns.attr(part, ns.NUMBER, "min-integer-digits")
+            # Bounded: a file may ask for any number of digits.
+            decimals = max(0, min(10, ns.php_int(given))) if given is not None else places
+            digits = max(0, min(20, ns.php_int(integers))) if integers is not None else 1
+            grouping = ns.attr(part, ns.NUMBER, "grouping") == "true"
+            if decimals is None:
+                if digits <= 1 and not grouping:
+                    code += "General"
+                    continue
+                decimals = 0
+            integer = ("0" * digits).rjust(4 if grouping else 1, "#")
+            code += f"{integer[:-3]},{integer[-3:]}" if grouping else integer
+            zeros = max(0, min(decimals, ns.php_int(least))) if least is not None else decimals
             if decimals > 0:
-                code += "." + "0" * min(decimals, 255)
-    return code if len(code.encode("utf-8")) <= 255 else None
+                code += "." + "0" * zeros + "#" * (decimals - zeros)
+    return code if len(code.encode("utf-8")) <= 255 and is_percent == percent else None

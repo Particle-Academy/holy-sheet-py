@@ -27,13 +27,10 @@ what moved.
   Nothing to do.
 - **`displayFormat: "text"` is written**, as the text format of a spreadsheet, so
   what is typed into that cell stays as typed. `decimals` without a
-  `displayFormat` is written too (`0.00`). Both were left out of the file. Nothing
-  to do.
-- **More of Excel's built-in formats are read.** The accounting and currency
-  formats (ids 5 to 8 and 41 to 44) come back as `number` with their decimal
-  places: the file does not say which currency they mean, so none is named.
-  Scientific, fraction and bracketed formats (11 to 13, 37, 38, 48) come back as
-  `formatCode`. All of them were dropped. Nothing to do.
+  `displayFormat` is written too (`0.00`, with no thousands separator) and comes
+  back as that `formatCode`. Both were left out of the file. Nothing to do.
+- A byte order mark at the start of a .csv is no longer part of the first header
+  `from_csv` gives. Nothing to do.
 - A number format with more than 10 decimal places comes back as `formatCode`. It
   came back with a `decimals` that `validate()` refuses. Nothing to do.
 - **Excel's own currency formats keep their currency.** `[$NZD] #,##0.00`,
@@ -95,6 +92,35 @@ what moved.
   do:** if you need the day alone, take the first 10 characters. If you give a
   time to a `date` cell and don't want it in the file, leave the time out: it
   used to be cut off for you.
+- **BREAKING (in a minor): `read()` returns `displayFormat: "number"`,
+  `"percentage"` or `"currency"` only for a format that shows a number exactly as
+  they do.** `0` and `0.00` have no thousands separator, but came back as
+  `number`, which has one: the year 2024 was saved again as 2,024. They come back
+  as `formatCode` now, and so do codes with brackets or red for negatives
+  (`#,##0;(#,##0)`, `"$"#,##0.00_);("$"#,##0.00)`), leading zeros, optional
+  digits, or a percentage with a thousands separator or a space. `currency` is
+  still beside the code when the code names one. The same goes for number and
+  percentage formats in `.ods` files, which also lost the words around a number.
+  **What to do:** where you look at `displayFormat`, handle `formatCode` too: show
+  the value through the code, or as a plain number. In document exchange such a
+  number has the format `{kind: "number"}` and is reported as
+  `format-approximated`, as every `formatCode` is.
+- **BREAKING (in a minor): Excel's built-in formats come back as what they
+  are.** Ids 1, 2, 39 and 40 came back as `number` and now have a `formatCode`,
+  as above. Ids 5 to 8, 11 to 13, 37, 38, 41 to 44 and 48 came back with no
+  format and now have a `formatCode` too. For 5 to 8, 42 and 44, which show the
+  currency of whoever opens the file, it is the same format without a sign: the
+  file does not name the currency, and neither does `read()`. **What to do:** as
+  above.
+- **BREAKING (in a minor): `from_csv` makes a field a number only when writing that
+  number gives the field back.** `007` became 7, a twenty-digit id became
+  9223372036854775807 or lost its last digits, and `+15550100` and `1e5` became
+  other numbers too. They are text now, and so is a field that begins with `=`,
+  which became a formula when the result was written. `3.00` is the number 3, and
+  its column has `decimals: 2`. **What to do:** a cell in `rows` can be an object
+  now, `{"value": "007"}` for such text; read its value if you walk the rows yourself. To
+  have a formula, set one on the cell. To compute with `1e5` or `+5`, convert it
+  first.
 - A Chinese yuan amount is written with the number format `[$¥-804]#,##0.00`
   instead of `"¥"#,##0.00`. It looks the same in a spreadsheet application. The
   yen has the same sign, and without the mark a yuan amount was read back as yen.

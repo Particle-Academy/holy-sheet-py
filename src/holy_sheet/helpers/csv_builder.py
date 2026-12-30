@@ -7,6 +7,10 @@ The first row is always the header row. Parsing goes through the standard
 library's `csv` module, so quoting, embedded newlines and commas-in-fields
 round-trip correctly with no third-party CSV dependency.
 
+A field is a number only when that number is written the same way. Anything else
+is text, and text a writer would turn into a number or a formula ("007", "=A1")
+is an object cell, `{"value": "007"}`, which it leaves alone.
+
 **Accepting a PATH as well as content is a deliberate choice, not an accident.**
 The two reference engines disagree here: PHP's `CsvBuilder` sniffs between the
 two, Node's takes content only and tells you to read files yourself (it targets
@@ -20,17 +24,21 @@ from __future__ import annotations
 import csv
 import io
 import os
+import re
 from typing import Any
 
 from .array_builder import ArrayBuilder
-from .php import is_numeric_string, numeric_string_to_number
+from .php import is_numeric_string
+
+_NUMBER = re.compile(r"-?(0|[1-9][0-9]*)(?:\.([0-9]+))?")
 
 
 class CsvBuilder:
     @staticmethod
     def build(csv_or_path: str, options: dict[str, Any] | None = None) -> dict[str, Any]:
         options = options or {}
-        content = _resolve_content(csv_or_path)
+        # A byte order mark is no part of the first header.
+        content = _resolve_content(csv_or_path).removeprefix("\ufeff")
 
         delimiter = options.get("delimiter", ",")
         enclosure = options.get("enclosure", '"')
@@ -42,19 +50,52 @@ class CsvBuilder:
             return {"sheets": [{"name": sheet_name, "columns": [], "rows": []}]}
 
         headers = [str(value) for value in rows[0]]
-        data_rows = [list(row) for row in rows[1:]]
+        data_rows: list[list[Any]] = [list(row) for row in rows[1:]]
 
-        # Coerce numeric strings to native numbers so type inference sees raw
-        # values rather than text. PHP's own numeric-string juggling, NOT a dot
-        # test: `(int)` clamps at PHP_INT_MAX so "1e21" became
-        # 9223372036854775807, and a dot test sent "2e-3" down the int branch
-        # where it became 0.
-        for row in data_rows:
+        # The decimal places each number was written with: "3.00" is 3 with two.
+        places: dict[int, dict[int, int]] = {}
+        for r, row in enumerate(data_rows):
             for i, cell in enumerate(row):
-                if isinstance(cell, str) and is_numeric_string(cell):
-                    row[i] = numeric_string_to_number(cell)
+                number = _number_of(cell)
+                if number is not None:
+                    row[i], places.setdefault(i, {})[r] = number
+                elif is_numeric_string(cell) or cell.startswith("="):
+                    row[i] = {"value": cell}
 
-        return ArrayBuilder.build(data_rows, headers, sheet_name, options)
+        schema = ArrayBuilder.build(data_rows, headers, sheet_name, options)
+        for i, column in enumerate(schema["sheets"][0]["columns"]):
+            most = max(places.get(i, {}).values(), default=0)
+            if most == 0:
+                continue
+            if column["type"] in ("integer", "number", "currency"):
+                if most > (column.get("decimals") or 0):
+                    if column["type"] == "integer":
+                        column["type"] = "number"
+                    column["decimals"] = min(10, most)
+            elif column["type"] == "auto":
+                for r, count in places[i].items():
+                    if count > 0:
+                        data_rows[r][i] = {"value": data_rows[r][i], "format": {"decimals": min(10, count)}}
+        return schema
+
+
+def _number_of(field: str) -> tuple[int | float, int] | None:
+    """The number a field is and the decimal places it is written with, or None
+    when writing that number would not give the field back: "007", "+5", "1e5",
+    " 12", more than the 15 digits or 14 decimal places a file holds."""
+    match = _NUMBER.fullmatch(field)
+    if match is None:
+        return None
+    whole, places = match.group(1), match.group(2) or ""
+    fraction = places.rstrip("0")
+    digits = (whole + fraction).lstrip("0")
+    if digits == "" and field.startswith("-"):
+        return None  # -0
+    if len(digits) > 15 or len(whole) > 15 or len(fraction) > 14:
+        return None
+    if len(places) > 10 and places != fraction:
+        return None  # zeros no format can show
+    return (float(field) if places else int(field)), len(places)
 
 
 def _resolve_content(csv_or_path: str) -> str:
