@@ -12,74 +12,7 @@ what moved.
 
 ## [Unreleased]
 
-### Fixed
-
-- **A date keeps the layout of the file.** A date cell whose format is not the one
-  this package writes (`d mmm yyyy`, `dd/mm/yyyy h:mm`, `h:mm AM/PM`) came back as
-  `displayFormat: "date"` or `"datetime"` alone and was saved again as
-  `yyyy-mm-dd`. It now has a `formatCode` beside the `displayFormat`, and the
-  writer uses it, for `.ods` files too. Excel's two dates that follow the reader's
-  own computer (formats 14 and 22) have no fixed layout, so they come back as
-  `builtinFormat: 14` or `22` and are written as that. A date you give a
-  `displayFormat` only is written as before. Nothing to do; to change how such a
-  date is shown, replace the whole `format`.
-- **Dropdowns and other data validations are read.** `read()` returns them as each
-  sheet's `dataValidations`, in the shape it is written in, one rule for each range
-  of cells. Until now a workbook that was read and saved had lost them. A rule this
-  package has no name for (a custom formula, a time, a computed list) is left out,
-  not guessed. A rule the file does not enforce comes back with
-  `error: {style: "information"}`. `maxDataValidations` in `limits` sets how many
-  a read accepts (100,000 by default). For `.xlsx` only. Nothing to do.
-- A line break in a validation's prompt or error message is written so that a
-  spreadsheet application shows it. It became a space. Nothing to do.
-- **A currency written by its letters keeps its name.** A file with
-  `"NZD "#,##0` came back with no currency, and the amount was then shown and
-  saved again as US dollars. Every currency the writer can write now reads back:
-  the letters of any currency, and `A$`, `C$` and `CHF`, which had the same
-  fault. Files saved from such a reading by an earlier version do say dollars;
-  read the original again if you still have it. `"CHF "#,##0.00` and `"USD "#,##0`,
-  with a space, come back as `formatCode` with their `currency` beside it, because
-  the writer's own format for those currencies looks different.
-- **A very small number keeps its value.** `1.5e-20` was written as 0, and numbers
-  below 0.005 could lose digits. Where that happened they are written with an
-  exponent now, as spreadsheet applications write them. Every other number is
-  written as before.
-  Nothing to do.
-- **`displayFormat: "text"` is written**, as the text format of a spreadsheet, so
-  what is typed into that cell stays as typed. `decimals` without a
-  `displayFormat` is written too (`0.00`, with no thousands separator) and comes
-  back as that `formatCode`. Both were left out of the file. Nothing to do.
-- A byte order mark at the start of a .csv is no longer part of the first header
-  `from_csv` gives. Nothing to do.
-- A number format with more than 10 decimal places comes back as `formatCode`. It
-  came back with a `decimals` that `validate()` refuses. Nothing to do.
-- **Excel's own currency formats keep their currency.** `[$NZD] #,##0.00`,
-  `[$NZ$-1409]#,##0.00`, `#,##0.00 [$€-407]` and `#,##0.00 "€"` come back as
-  `formatCode`, with `currency` beside it when the format is certain about it.
-- **A date cell keeps its time of day.** A number such as 1234.5 in a cell
-  formatted as a date came back as `"1903-05-18"`, and a time given for such a
-  cell was dropped when it was written. Both keep the time now, for a formula's
-  stored result and for `.ods` files too. How the cell is shown does not change.
-- **Text in a date cell stays text.** `"TBD"` or `"007"` in a cell formatted as a
-  date was written as day zero, 1899-12-30.
-- A number too large or too small to be a date (a date format over 1e15) comes
-  back as that number. Reading such a
-  file raised an error.
-- Elapsed time (`[h]:mm`, `[mm]:ss`) reads as `datetime`, as the other time
-  formats do. It read as `date` and lost the time.
-- A formula's stored text, true/false or error result is written with its type.
-  It was written as if it were a number, which a spreadsheet application may
-  report as damage. Nothing to do.
-- A `%` inside text (`"5% "0`) no longer makes a number read as a percentage.
-
-### Security
-
-- The decimal places an `.ods` file gives a number format are limited to 10. A
-  hostile file could ask for billions, and writing the result again then used
-  that much memory. Nothing to do.
-- A number format made of many unclosed brackets no longer takes a time that
-  grows with the square of its length to read (100,000 brackets took 9
-  seconds in Node). Nothing to do.
+## [0.15.0] - 2026-12-30
 
 ### Added
 
@@ -154,6 +87,75 @@ what moved.
 - CI: the fancy-conformance pin moved v0.62.0 to v0.64.0 (CI checkout ref and `PINNED_SUITE_VERSION`). CI-only; no runtime change, nothing to do.
 
 - Conformance fixtures 0.62.0: the shared-suite rows this port runs are now pinned at fancy-conformance 0.62.0 (was 0.46.0), in the CI checkout ref and `PINNED_SUITE_VERSION`. Test-only; no runtime change, nothing to do.
+
+### Fixed
+
+- **A date keeps the layout of the file.** A date cell whose format is not the one
+  this package writes (`d mmm yyyy`, `dd/mm/yyyy h:mm`, `h:mm AM/PM`) came back as
+  `displayFormat: "date"` or `"datetime"` alone and was saved again as
+  `yyyy-mm-dd`. It now has a `formatCode` beside the `displayFormat`, and the
+  writer uses it, for `.ods` files too. Excel's two dates that follow the reader's
+  own computer (formats 14 and 22) have no fixed layout, so they come back as
+  `builtinFormat: 14` or `22` and are written as that. A date you give a
+  `displayFormat` only is written as before. Nothing to do; to change how such a
+  date is shown, replace the whole `format`.
+- **Dropdowns and other data validations are read.** `read()` returns them as each
+  sheet's `dataValidations`, in the shape it is written in, one rule for each range
+  of cells. Until now a workbook that was read and saved had lost them. A rule this
+  package has no name for (a custom formula, a time, a computed list) is left out,
+  not guessed. A rule the file does not enforce comes back with
+  `error: {style: "information"}`. `maxDataValidations` in `limits` sets how many
+  a read accepts (100,000 by default). For `.xlsx` only. Nothing to do.
+- A line break in a validation's prompt or error message is written so that a
+  spreadsheet application shows it. It became a space. Nothing to do.
+- **A currency written by its letters keeps its name.** A file with
+  `"NZD "#,##0` came back with no currency, and the amount was then shown and
+  saved again as US dollars. Every currency the writer can write now reads back:
+  the letters of any currency, and `A$`, `C$` and `CHF`, which had the same
+  fault. Files saved from such a reading by an earlier version do say dollars;
+  read the original again if you still have it. `"CHF "#,##0.00` and `"USD "#,##0`,
+  with a space, come back as `formatCode` with their `currency` beside it, because
+  the writer's own format for those currencies looks different.
+- **A very small number keeps its value.** `1.5e-20` was written as 0, and numbers
+  below 0.005 could lose digits. Where that happened they are written with an
+  exponent now, as spreadsheet applications write them. Every other number is
+  written as before.
+  Nothing to do.
+- **`displayFormat: "text"` is written**, as the text format of a spreadsheet, so
+  what is typed into that cell stays as typed. `decimals` without a
+  `displayFormat` is written too (`0.00`, with no thousands separator) and comes
+  back as that `formatCode`. Both were left out of the file. Nothing to do.
+- A byte order mark at the start of a .csv is no longer part of the first header
+  `from_csv` gives. Nothing to do.
+- A number format with more than 10 decimal places comes back as `formatCode`. It
+  came back with a `decimals` that `validate()` refuses. Nothing to do.
+- **Excel's own currency formats keep their currency.** `[$NZD] #,##0.00`,
+  `[$NZ$-1409]#,##0.00`, `#,##0.00 [$€-407]` and `#,##0.00 "€"` come back as
+  `formatCode`, with `currency` beside it when the format is certain about it.
+- **A date cell keeps its time of day.** A number such as 1234.5 in a cell
+  formatted as a date came back as `"1903-05-18"`, and a time given for such a
+  cell was dropped when it was written. Both keep the time now, for a formula's
+  stored result and for `.ods` files too. How the cell is shown does not change.
+- **Text in a date cell stays text.** `"TBD"` or `"007"` in a cell formatted as a
+  date was written as day zero, 1899-12-30.
+- A number too large or too small to be a date (a date format over 1e15) comes
+  back as that number. Reading such a
+  file raised an error.
+- Elapsed time (`[h]:mm`, `[mm]:ss`) reads as `datetime`, as the other time
+  formats do. It read as `date` and lost the time.
+- A formula's stored text, true/false or error result is written with its type.
+  It was written as if it were a number, which a spreadsheet application may
+  report as damage. Nothing to do.
+- A `%` inside text (`"5% "0`) no longer makes a number read as a percentage.
+
+### Security
+
+- The decimal places an `.ods` file gives a number format are limited to 10. A
+  hostile file could ask for billions, and writing the result again then used
+  that much memory. Nothing to do.
+- A number format made of many unclosed brackets no longer takes a time that
+  grows with the square of its length to read (100,000 brackets took 9
+  seconds in Node). Nothing to do.
 
 ## [0.14.1] - 2026-11-20
 
