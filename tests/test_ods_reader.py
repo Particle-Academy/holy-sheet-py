@@ -168,11 +168,11 @@ def test_reads_native_values_time_currency_runs_links_tabs_and_breaks() -> None:
             },
         },
     )
-    _same(cells["B1"], {"value": "1899-12-30T10:30:00Z", "format": {"displayFormat": "datetime"}})
+    _same(cells["B1"], {"value": "1899-12-30T10:30:00Z", "format": {"displayFormat": "datetime", "formatCode": "hh:mm"}})
     _same(cells["C1"], {"value": 19.99, "format": {"textAlign": "right", "displayFormat": "currency", "decimals": 2, "currency": "EUR"}})
     _same(cells["D1"], {"value": 0.125, "format": {"displayFormat": "percentage", "decimals": 2}})
     _same(cells["A2"], {"value": False})
-    _same(cells["B2"], {"value": "1999-12-31", "format": {"displayFormat": "date"}})
+    _same(cells["B2"], {"value": "1999-12-31", "format": {"displayFormat": "date", "formatCode": "dd.mm.yyyy"}})
     _same(cells["C2"], {"value": "a\tb\nc", "comment": {"text": "First note paragraph\nSecond note paragraph"}})
     _same(cells["D2"], {"value": 1500})
     _same(schema["meta"], {"creator": "Holy Sheet native ODS fixture", "created": "2026-09-13T08:15:00Z"})

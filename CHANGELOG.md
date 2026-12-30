@@ -14,6 +14,24 @@ what moved.
 
 ### Fixed
 
+- **A date keeps the layout of the file.** A date cell whose format is not the one
+  this package writes (`d mmm yyyy`, `dd/mm/yyyy h:mm`, `h:mm AM/PM`) came back as
+  `displayFormat: "date"` or `"datetime"` alone and was saved again as
+  `yyyy-mm-dd`. It now has a `formatCode` beside the `displayFormat`, and the
+  writer uses it, for `.ods` files too. Excel's two dates that follow the reader's
+  own computer (formats 14 and 22) have no fixed layout, so they come back as
+  `builtinFormat: 14` or `22` and are written as that. A date you give a
+  `displayFormat` only is written as before. Nothing to do; to change how such a
+  date is shown, replace the whole `format`.
+- **Dropdowns and other data validations are read.** `read()` returns them as each
+  sheet's `dataValidations`, in the shape it is written in, one rule for each range
+  of cells. Until now a workbook that was read and saved had lost them. A rule this
+  package has no name for (a custom formula, a time, a computed list) is left out,
+  not guessed. A rule the file does not enforce comes back with
+  `error: {style: "information"}`. `maxDataValidations` in `limits` sets how many
+  a read accepts (100,000 by default). For `.xlsx` only. Nothing to do.
+- A line break in a validation's prompt or error message is written so that a
+  spreadsheet application shows it. It became a space. Nothing to do.
 - **A currency written by its letters keeps its name.** A file with
   `"NZD "#,##0` came back with no currency, and the amount was then shown and
   saved again as US dollars. Every currency the writer can write now reads back:

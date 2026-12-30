@@ -21,6 +21,7 @@ from typing import Any, Callable
 from ..helpers.php import PHP_INT_MAX, PHP_INT_MIN, format_float, type_of
 from ..workbook.cell_address import CellAddress
 from ..workbook.chart_range import ChartRange
+from ..reader.format.date_inverter import DateInverter
 from ..writer.format.date_converter import DateConverter
 from . import column_widths
 
@@ -32,6 +33,8 @@ MAX_LIST = 255
 _MAX_WHOLE = 9007199254740991
 _MAX_ROW = 1048576
 _ISO_DATE = re.compile(r"^([0-9]{4})-([0-9]{2})-([0-9]{2})$")
+_INTEGER = re.compile(r"-?[0-9]{1,16}")
+_ESCAPED = re.compile(r"_(?=x[0-9A-Fa-f]{4}_)")
 
 Problem = tuple[str, str, str, Any, str]
 
@@ -165,9 +168,9 @@ def _bound_problems(d: dict[str, Any], kind: str) -> list[Problem]:
         two = operator in ("between", "notBetween")
         for key in (("min", "max") if two else ("value",)):
             v = d.get(key)
-            if _operand(v, kind) is None:
+            if operand(v, kind) is None:
                 out.append((f".{key}", expected, type_of(v), v, hint))
-        if two and _operand(d.get("min"), kind) is not None and _operand(d.get("max"), kind) is not None \
+        if two and operand(d.get("min"), kind) is not None and operand(d.get("max"), kind) is not None \
                 and _compare(d["min"], d["max"], kind) > 0:
             out.append((".max", "a value no less than min", type_of(d["max"]), d["max"],
                         "min is the lower bound and max the upper; as written, nothing could ever pass this rule."))
@@ -208,17 +211,17 @@ def normalize(dv: Any, ref: str, own_sheet: str) -> dict[str, Any] | None:
         if "values" in dv:
             formula1 = '"' + ",".join(_choice(v) for v in dv["values"]).replace('"', '""') + '"'  # type: ignore[misc]
         else:
-            formula1 = _source_formula(_grid_range(dv["source"], own_sheet), own_sheet)  # type: ignore[arg-type]
+            formula1 = source_formula(_grid_range(dv["source"], own_sheet), own_sheet)  # type: ignore[arg-type]
     else:
         op = dv.get("operator")
         if op is None:
             op = "between"
         operator = None if op == "between" else op
         if op in ("between", "notBetween"):
-            formula1 = _operand(dv["min"], kind)  # type: ignore[assignment]
-            formula2 = _operand(dv["max"], kind)
+            formula1 = operand(dv["min"], kind)  # type: ignore[assignment]
+            formula2 = operand(dv["max"], kind)
         else:
-            formula1 = _operand(dv["value"], kind)  # type: ignore[assignment]
+            formula1 = operand(dv["value"], kind)  # type: ignore[assignment]
 
     prompt = None
     if isinstance(dv.get("prompt"), dict):
@@ -242,6 +245,47 @@ def normalize(dv: Any, ref: str, own_sheet: str) -> dict[str, Any] | None:
             "text": _text(error.get("text")),
         },
     }
+
+
+def to_schema(rule: dict[str, Any], own_sheet: str) -> dict[str, Any]:
+    """A rule in normal form as the schema writes it: the inverse of `normalize()`.
+
+    The operator is always named; every other key at its default is left out.
+    Mirrors PHP ``DataValidations::toSchema``.
+    """
+    kind = rule["type"]
+    out: dict[str, Any] = {"range": rule["sqref"], "type": kind}
+    if kind == "list":
+        if rule["formula1"].startswith('"'):
+            out["values"] = rule["formula1"][1:-1].replace('""', '"').split(",")
+        else:
+            source = ChartRange.parse(rule["formula1"], own_sheet)
+            out["source"] = None if source is None else source.to_schema(own_sheet)
+    else:
+
+        def value(text: str) -> Any:
+            if kind == "date":
+                return DateInverter.value_of(float(text))
+            return int(text) if _INTEGER.fullmatch(text) else float(text)
+
+        out["operator"] = rule["operator"] or "between"
+        if rule["formula2"] is not None:
+            out["min"] = value(rule["formula1"])
+            out["max"] = value(rule["formula2"])
+        else:
+            out["value"] = value(rule["formula1"])
+    if not rule["allowBlank"]:
+        out["allowBlank"] = False
+    if rule["hideDropdown"]:
+        out["showDropdown"] = False
+    prompt = {k: rule["prompt"][k] for k in ("title", "text") if rule["prompt"][k] != ""} if rule["prompt"] is not None else {}
+    if prompt:
+        out["prompt"] = prompt
+    error = {} if rule["error"]["style"] == "stop" else {"style": rule["error"]["style"]}
+    error.update({k: rule["error"][k] for k in ("title", "text") if rule["error"][k] != ""})
+    if error:
+        out["error"] = error
+    return out
 
 
 def _text(value: Any) -> str:
@@ -280,6 +324,13 @@ def xml(rules: list[dict[str, Any]], escape: Callable[[str], str]) -> str:
     """``<dataValidations>``, or "" for none. Attribute order is PHP's (CT_DataValidation's)."""
     if not rules:
         return ""
+    # A message is an attribute, where a line break reads as a space: it is
+    # written _x000a_, as spreadsheet applications write it. Text that already
+    # looks like that has its underscore written out.
+    def message(s: str) -> str:
+        s = _ESCAPED.sub("_x005f_", s).replace("\r\n", "_x000a_").replace("\n", "_x000a_").replace("\r", "_x000a_")
+        return escape(s.replace("\t", "_x0009_"))
+
     parts = [f'<dataValidations count="{len(rules)}">']
     for r in rules:
         prompt = r["prompt"]
@@ -293,10 +344,10 @@ def xml(rules: list[dict[str, Any]], escape: Callable[[str], str]) -> str:
             + (' showDropDown="1"' if r["hideDropdown"] else "")
             + (' showInputMessage="1"' if prompt is not None else "")
             + ' showErrorMessage="1"'
-            + (f' errorTitle="{escape(error["title"])}"' if error["title"] != "" else "")
-            + (f' error="{escape(error["text"])}"' if error["text"] != "" else "")
-            + (f' promptTitle="{escape(prompt["title"])}"' if prompt is not None and prompt["title"] != "" else "")
-            + (f' prompt="{escape(prompt["text"])}"' if prompt is not None and prompt["text"] != "" else "")
+            + (f' errorTitle="{message(error["title"])}"' if error["title"] != "" else "")
+            + (f' error="{message(error["text"])}"' if error["text"] != "" else "")
+            + (f' promptTitle="{message(prompt["title"])}"' if prompt is not None and prompt["title"] != "" else "")
+            + (f' prompt="{message(prompt["text"])}"' if prompt is not None and prompt["text"] != "" else "")
             + f' sqref="{r["sqref"]}">'
             + f"<formula1>{escape(r['formula1'])}</formula1>"
             + (f"<formula2>{escape(r['formula2'])}</formula2>" if r["formula2"] is not None else "")
@@ -321,7 +372,7 @@ def _grid_range(ref: Any, own_sheet: str) -> ChartRange | None:
     return r
 
 
-def _source_formula(r: ChartRange, own_sheet: str) -> str:
+def source_formula(r: ChartRange, own_sheet: str) -> str:
     """$A$1:$A$9 on the rule's own sheet, 'Lists'!$A$1:$A$9 on another."""
     start = f"${CellAddress.letter(r.c1)}${r.r1}"
     end = f"${CellAddress.letter(r.c2)}${r.r2}"
@@ -351,7 +402,7 @@ def _whole(v: Any) -> int | None:
     return None
 
 
-def _operand(v: Any, kind: str) -> str | None:
+def operand(v: Any, kind: str) -> str | None:
     """An operand as the text of its formula, or None when it is not one for this type."""
     if kind in ("whole", "textLength"):
         w = _whole(v)

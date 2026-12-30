@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from ..schema import data_validations
 from ..workbook.cell import Cell
 from ..workbook.cell_address import CellAddress
 from ..workbook.cell_comment import CellComment
@@ -71,6 +72,8 @@ def _sheet_to_schema(sheet: Sheet, date1904: bool = False) -> dict[str, Any]:
         out["print"] = print_out
     if sheet.charts:
         out["charts"] = [_chart_to_schema(chart, sheet.name) for chart in sheet.charts]
+    if sheet.data_validations:
+        out["dataValidations"] = [data_validations.to_schema(rule, sheet.name) for rule in sheet.data_validations]
     return out
 
 
@@ -175,6 +178,8 @@ def _format_to_dict(fmt: CellFormat) -> dict[str, Any]:
         out["currency"] = fmt.currency
     if fmt.format_code is not None:
         out["formatCode"] = fmt.format_code
+    if fmt.builtin_format is not None:
+        out["builtinFormat"] = fmt.builtin_format
     return out
 
 

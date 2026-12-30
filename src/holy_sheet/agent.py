@@ -139,7 +139,7 @@ def read(data: bytes, *, sheet: str | None = None, limits: dict[str, int] | None
     ``sheet`` reads only the sheet of that exact name (the others are never
     parsed); an unknown name raises `SheetNotFoundException` listing them all.
     ``limits`` overrides `DEFAULT_READ_LIMITS` (``maxRows``, ``maxColumns``,
-    ``maxCells``, ``maxSharedStrings``); a read past one raises
+    ``maxCells``, ``maxSharedStrings``, ``maxDataValidations``); a read past one raises
     `ReadLimitExceeded` (an `ArchiveRefused`). Mirrors PHP
     ``Agent::read($bytes, ['sheet' => ..., 'limits' => [...]])``.
     """

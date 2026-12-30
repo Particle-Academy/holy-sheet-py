@@ -77,7 +77,7 @@ def test_reads_a_built_in_number_format(case: dict[str, Any]) -> None:
                 assert data.count(b'<xf numFmtId="164"') == 1
                 data = data.replace(b'<xf numFmtId="164"', b'<xf numFmtId="%d"' % case["id"])
             dst.writestr(name, data)
-    assert _read_cell(out.getvalue()) == {"value": 1234.5, "format": case["format"]}
+    assert _read_cell(out.getvalue()) == {"value": case.get("value", 1234.5), "format": case["format"]}
 
 
 def test_does_not_take_an_unbounded_number_of_decimal_places_from_an_ods() -> None:

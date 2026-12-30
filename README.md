@@ -151,7 +151,8 @@ string, e.g. `"#DIV/0!"`, and a formula's cached error comes back the same way i
 
 A read is bounded by what the file expands into, not only its bytes:
 `maxRows` (default 1,048,576, per sheet), `maxColumns` (16,384, per sheet),
-`maxCells` (20,000,000, the workbook) and `maxSharedStrings` (20,000,000), in
+`maxCells` (20,000,000, the workbook), `maxSharedStrings` (20,000,000) and
+`maxDataValidations` (100,000, the workbook, every range a rule covers), in
 `DEFAULT_READ_LIMITS`. Each is checked before what it counts is built. Override
 any with a positive `int`; anything else (a `bool` included) is
 `ArchiveRefused` with reason `read_limits`. The keys are PHP's, like the archive
@@ -178,7 +179,8 @@ Every limit a read enforces is a setting (0.13+), in `read()` and
 `describe()`'s `limits`: `maxArchiveBytes` (default 64 MiB), `maxEntries`
 (16,384), `maxPartBytes` (64 MiB), `maxExpandedBytes` (256 MiB),
 `maxCompressionRatio` (1,000), `maxRows` (1,048,576), `maxColumns` (16,384),
-`maxCells` (20,000,000), `maxSharedStrings` (20,000,000).
+`maxCells` (20,000,000), `maxSharedStrings` (20,000,000),
+`maxDataValidations` (100,000).
 `DEFAULT_ARCHIVE_LIMITS` and `DEFAULT_READ_LIMITS` hold the defaults. The keys
 are PHP's.
 
@@ -407,8 +409,10 @@ takes `operator` (default `between`): `between` / `notBetween` take `min` and
 `max`, the rest take `value`. Optional: `allowBlank` (default true),
 `showDropdown` (lists, default true), `prompt: {title, text}`,
 `error: {style: "stop" | "warning" | "information", title, text}`. The written
-part is byte-identical to the PHP package's. The reader does not return
-validations yet.
+part is byte-identical to the PHP package's. `read()`
+returns them the same way, one rule per range, from an
+`.xlsx`. What the schema cannot say (a custom formula, a time, a computed list) is
+left out.
 
 Exactly those parts and no others — no `sharedStrings.xml`, no `calcChain.xml`,
 no `theme1.xml`. Those are the classic sources of xlsx diff noise and every

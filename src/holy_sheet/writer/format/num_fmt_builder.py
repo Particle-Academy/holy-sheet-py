@@ -7,7 +7,8 @@ rendering does not shift between Excel versions and locales.
 
 from __future__ import annotations
 
-from ...workbook.cell_format import CellFormat
+from ...reader.format.num_fmt_parser import NumFmtParser
+from ...workbook.cell_format import DATE_CODES, CellFormat
 
 _CURRENCY_SYMBOLS = {
     "USD": "$",
@@ -42,10 +43,12 @@ class NumFmtBuilder:
             return _percent_format(decimals)
         if display == "currency":
             return _currency_format(fmt.currency, decimals)
-        if display == "date":
-            return "yyyy-mm-dd"
-        if display == "datetime":
-            return "yyyy-mm-dd hh:mm:ss"
+        if display in DATE_CODES:
+            # A date's own layout (`dd/mm/yyyy`) beside its displayFormat is the
+            # one to write, as long as it is a layout for that: a code left over
+            # from another displayFormat is not.
+            code = fmt.format_code
+            return code if code and (NumFmtParser.parse(code) or {}).get("displayFormat") == display else DATE_CODES[display]
         return None
 
 

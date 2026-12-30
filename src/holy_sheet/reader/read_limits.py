@@ -9,6 +9,7 @@ repeat across a whole sheet.
   cell, or a `<row>` / `<col>` element). Default: Excel's own sheet limits.
 - ``maxCells``: the whole workbook, counted sheet by sheet.
 - ``maxSharedStrings``: entries in xl/sharedStrings.xml.
+- ``maxDataValidations``: the whole workbook, every range a data validation covers.
 
 Each check runs before the thing it bounds is built. Configured like the
 archive limits: positive ints keyed by name; an unknown key or anything else
@@ -33,6 +34,7 @@ DEFAULT_READ_LIMITS: dict[str, int] = {
     "maxColumns": 16384,
     "maxCells": 20000000,
     "maxSharedStrings": 20000000,
+    "maxDataValidations": 100000,
 }
 
 _CANONICAL = re.compile(r"([A-Z]{1,7})([0-9]{1,15})", re.ASCII)
@@ -61,11 +63,12 @@ class ReadLimits:
         #: The archive limits, resolved over their defaults.
         self.archive: dict[str, int] = archive if archive is not None else dict(DEFAULT_ARCHIVE_LIMITS)
         self._cells = 0
+        self._validations = 0
         self._letters: dict[str, int] = {}
 
     @classmethod
     def from_options(cls, limits: Any = None) -> "ReadLimits":
-        """Any of the nine limits, by name (since 0.13.0 the archive limits too).
+        """Any of the ten limits, by name (since 0.13.0 the archive limits too).
         A read limit that is not a positive int, or a name that is no limit, is
         ``ArchiveRefused("read_limits")``; a bad archive limit is
         ``ArchiveRefused("archive_limits")``. The message names the setting.
@@ -91,6 +94,11 @@ class ReadLimits:
 
     def shared_strings(self, count: int) -> None:
         _check("maxSharedStrings", self._limits["maxSharedStrings"], count)
+
+    def data_validations(self, ranges: int) -> None:
+        """The ranges one more data validation covers, before a rule is built for each."""
+        self._validations += ranges
+        _check("maxDataValidations", self._limits["maxDataValidations"], self._validations)
 
     def sheet(self, rows: int, columns: int, cells: int) -> None:
         """One sheet's extent and cell count, checked in order: rows, columns, cells."""

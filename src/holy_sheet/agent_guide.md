@@ -124,7 +124,9 @@ dataValidations: [
   `between` / `notBetween` with `min` and `max`, every other one with `value`.
 - A template's range runs well past the sample rows (`B5:B500`). For exactly a
   `columns` column's data rows, set `validation` on the column and leave `range` off.
-- Validations are written, not read back: `read()` does not return them yet.
+- `read()` returns them in this same shape, one rule per range. A rule it has no name
+  for (a custom formula, a time, a computed list) is not returned: writing the workbook
+  again loses that one.
 
 ## A chart, whenever the point is a comparison
 
@@ -290,7 +292,7 @@ hint, and `IFERROR` is not in it (guard with `IF` instead).
   as does a formula's cached error in `computedValue`.
 - **Limits.** Every limit a read enforces is an option: `maxArchiveBytes`,
   `maxEntries`, `maxPartBytes`, `maxExpandedBytes`, `maxCompressionRatio`, `maxRows`,
-  `maxColumns`, `maxCells`, `maxSharedStrings`. A refusal (`ReadLimitExceeded`, or
+  `maxColumns`, `maxCells`, `maxSharedStrings`, `maxDataValidations`. A refusal (`ReadLimitExceeded`, or
   `ArchiveRefused` with reason `archive_limit`) names the limit, its maximum and what
   the file needs, e.g. `maxPartBytes is 67,108,864; this file needs at least 275,497,997`.
   Report that to the person; do not raise a limit on your own, it is the host's setting.

@@ -12,6 +12,7 @@ from ..workbook.cell_comment import CellComment
 from ..workbook.cell_format import CellFormat
 from ..workbook.merged_region import MergedRegion
 from ..workbook.sheet import Sheet
+from .data_validations_parser import parse_data_validations
 from .read_limits import ReadLimits
 from .shared_strings_parser import render_si
 from .xml import attr, find, find_all, parse_xml_or_none, text_of
@@ -28,6 +29,10 @@ class WorksheetParser:
         comments: dict[str, CellComment] | None = None,
         shared_strings: list[str] | None = None,
         limits: ReadLimits | None = None,
+        # Every sheet being read, and what each name means here: what a list may point at.
+        sheet_names: list[str] | None = None,
+        defined_names: dict[str, str] | None = None,
+        date1904: bool = False,
     ) -> Sheet:
         # Counted while streaming, BEFORE the parse builds the tree: a limit
         # checked on the parsed part would come after the memory was spent.
@@ -45,6 +50,7 @@ class WorksheetParser:
             **_parse_frozen(root),
             row_heights=_parse_row_heights(root),
             print_setup=_parse_print(root),
+            data_validations=parse_data_validations(root, name, sheet_names or [name], defined_names or {}, date1904, limits),
         )
 
 

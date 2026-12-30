@@ -11,7 +11,7 @@ from __future__ import annotations
 from typing import Any
 from xml.etree.ElementTree import Element
 
-from ..workbook.cell_format import BORDER_STYLES, CellFormat
+from ..workbook.cell_format import BORDER_STYLES, DATE_CODES, LOCALE_DATES, CellFormat
 from .format.num_fmt_parser import NumFmtParser
 from .ods.ns import ascii_lower, php_trim
 from .xml import attr, find, find_all, parse_xml_or_none
@@ -47,6 +47,13 @@ class StylesParser:
             # A code no displayFormat describes is kept verbatim, so it is
             # reported (and written back) rather than silently lost.
             foreign = custom_code if num_fmt is None and custom_code is not None and _is_foreign_code(custom_code) else None
+            # A date keeps the layout it has in the file.
+            date = (num_fmt or {}).get("displayFormat")
+            if date in DATE_CODES and custom_code is not None:
+                if num_fmt_id not in num_fmts and num_fmt_id in LOCALE_DATES:
+                    num_fmt = {**(num_fmt or {}), "builtinFormat": num_fmt_id}
+                elif custom_code != DATE_CODES[date] and _is_foreign_code(custom_code):
+                    foreign = custom_code
 
             # Index 0 is Excel's unformatted base; keeping it as None (rather
             # than an empty CellFormat) is what makes an unstyled cell describe
@@ -156,12 +163,13 @@ def _build_cell_format(
         border_bottom=border.get("bottom"),
         border_left=border.get("left"),
         # Beside a kept code: the currency it names, when it is certain about it.
-        currency=NumFmtParser.currency_of(format_code) if format_code is not None else num_fmt.get("currency"),
+        currency=NumFmtParser.currency_of(format_code) if format_code is not None and not num_fmt else num_fmt.get("currency"),
         format_code=format_code,
         border_top_style=(border.get("styles") or {}).get("top"),
         border_right_style=(border.get("styles") or {}).get("right"),
         border_bottom_style=(border.get("styles") or {}).get("bottom"),
         border_left_style=(border.get("styles") or {}).get("left"),
+        builtin_format=num_fmt.get("builtinFormat"),
     )
 
 

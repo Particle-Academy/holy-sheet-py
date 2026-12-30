@@ -247,6 +247,15 @@ same way. Every other code comes back verbatim as `formatCode`, with `currency`
 beside it (and no `displayFormat`) when the code is certain about it. The cases
 are holy-sheet's `tests/fixtures/num-fmt/cases.json`, run by all three engines.
 
+**A date's `formatCode` beside its `displayFormat` is what is written**, when the
+code is of that kind; for numbers `displayFormat` wins. Built-in formats 14 and 22
+follow the reader's locale, so they have no code: `builtinFormat` carries the number.
+
+**A data validation is returned only when the schema can say the same thing.** The
+data validations parser drops the rest and must never approximate one. Rules are counted against
+`maxDataValidations` before one is built. The cases are holy-sheet's
+`tests/fixtures/data-validations/cases.json`, run by all three engines.
+
 Don't replace the check with a search of the bytes. `prolog_declares_doctype`
 reads only the prolog, and what the parser reports through
 `_RefusingBuilder.doctype` is what decides. `tests/test_doctype_refusal.py` holds

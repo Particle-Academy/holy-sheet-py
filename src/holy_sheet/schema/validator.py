@@ -317,6 +317,13 @@ class Validator:
             for address, cell in cells_map.items():
                 if isinstance(cell, dict) and isinstance(cell.get("format"), dict):
                     errors.extend(_validate_borders(cell["format"], f"{path}.cells.{address}.format"))
+                    if "builtinFormat" in cell["format"]:
+                        builtin = cell["format"]["builtinFormat"]
+                        if type(builtin) is not int or builtin not in (14, 22):
+                            errors.append(_error(f"{path}.cells.{address}.format.builtinFormat",
+                                                 "14 or 22", type_of(builtin), builtin,
+                                                 "A date in the layout of whoever opens the file: 14 with displayFormat "
+                                                 '"date", 22 with "datetime". For a layout of your own, use formatCode.'))
                     if "formatCode" in cell["format"]:
                         code = cell["format"]["formatCode"]
                         if not isinstance(code, str) or code == "" or len(code.encode("utf-8")) > 255:

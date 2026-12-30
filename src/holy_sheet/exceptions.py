@@ -87,6 +87,7 @@ _LIMIT_WORDS = {
     "maxColumns": ("a sheet has", "column", "columns", ""),
     "maxCells": ("the workbook has at least", "cell", "cells", "at least "),
     "maxSharedStrings": ("the workbook has", "shared string", "shared strings", ""),
+    "maxDataValidations": ("the workbook has at least", "data validation", "data validations", "at least "),
 }
 
 
@@ -95,7 +96,7 @@ class ReadLimitExceeded(ArchiveRefused):
 
     Mirrors PHP and Node `ReadLimitExceeded`: `reason` is ``read_limit``,
     `limit` names which one (``maxRows``, ``maxColumns``, ``maxCells``,
-    ``maxSharedStrings``), `max` is its value and `actual` what the file holds.
+    ``maxSharedStrings``, ``maxDataValidations``), `max` is its value and `actual` what the file holds.
     The message says the same in plain words, for showing to a person. It is an
     `ArchiveRefused`, so an existing ``except ArchiveRefused`` still catches it.
     """

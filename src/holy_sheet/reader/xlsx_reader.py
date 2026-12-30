@@ -26,6 +26,7 @@ from ..workbook.workbook import Workbook
 from . import chart_parser
 from ..exceptions import MissingPartException, SheetNotFoundException
 from .comments_parser import CommentsParser
+from .data_validations_parser import ascii_lower
 from .read_limits import ReadLimits
 from .rels_parser import RelsParser
 from .shared_strings_parser import SharedStringsParser
@@ -79,6 +80,12 @@ class XlsxReader:
                 if only not in names:
                     raise SheetNotFoundException(only, names)
 
+            # What a data validation may point at: a sheet that is being read, or
+            # a name for a range on one.
+            described = [attr(s, "name") or "" for s in find_all(find(root, "sheets"), "sheet")]
+            described = [n for n in described if only is None or n == only]
+            names_by_sheet = _names_by_sheet(root)
+
             sheets: list[Sheet] = []
             # The position in workbook.xml of each described sheet: activeTab
             # counts the <sheet> elements. Every listed sheet is described (a
@@ -109,7 +116,8 @@ class XlsxReader:
                     comments.update(CommentsParser.parse(comments_xml))
 
                 sheet = WorksheetParser.parse(
-                    worksheet_xml, name, styles_index, comments, shared_strings, limits
+                    worksheet_xml, name, styles_index, comments, shared_strings, limits, described,
+                    {**names_by_sheet.get(None, {}), **names_by_sheet.get(position, {})}, date1904,
                 )
 
                 # Charts: sheet rels -> drawing -> drawing rels -> chart parts (see PHP).
@@ -164,6 +172,20 @@ def _active_sheet(workbook: Any, positions: list[int], last_position: int) -> in
             # Unbounded here; PHP saturates. Either way the clamp takes it to the last sheet.
             tab = min(int(raw), max(0, last_position))
     return positions.index(tab) if tab in positions else 0
+
+
+def _names_by_sheet(workbook: Any) -> dict[int | None, dict[str, str]]:
+    """What each defined name stands for, lower-cased (ASCII, as names ignore
+    case), by the position of the sheet it belongs to, or None for the whole
+    workbook. Mirrors PHP `XlsxReader::namesBySheet`."""
+    out: dict[int | None, dict[str, str]] = {}
+    for dn in find_all(find(workbook, "definedNames"), "definedName"):
+        scope = attr(dn, "localSheetId") or ""
+        if scope != "" and re.fullmatch("[0-9]{1,9}", scope) is None:
+            continue
+        names = out.setdefault(None if scope == "" else int(scope), {})
+        names.setdefault(ascii_lower(attr(dn, "name") or ""), text_of(dn).strip(" \t\r\n"))
+    return out
 
 
 def _parse_doc_props(core_xml: bytes | None) -> dict[str, Any]:

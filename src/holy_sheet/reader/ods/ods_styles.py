@@ -14,7 +14,7 @@ import re
 from typing import Any
 from xml.etree.ElementTree import Element
 
-from ...workbook.cell_format import CellFormat
+from ...workbook.cell_format import DATE_CODES, CellFormat
 from ..format.num_fmt_parser import SHARED_SIGNS, NumFmtParser
 from . import ns
 
@@ -70,9 +70,11 @@ class OdsStyles:
 
         # The value type says what the value IS; the data style only says how it is shown.
         if value_type == "date":
-            data = {"displayFormat": display if display in ("date", "datetime") else ("datetime" if date_has_time else "date")}
+            if display not in ("date", "datetime"):
+                data = {"displayFormat": "datetime" if date_has_time else "date"}
         elif value_type == "time":
-            data = {"displayFormat": "datetime"}
+            if display != "datetime":
+                data = {"displayFormat": "datetime"}
         elif value_type == "percentage":
             if display != "percentage" and "%" not in ((data or {}).get("formatCode") or ""):
                 data = {"displayFormat": "percentage", **({"decimals": data["decimals"]} if data and data.get("decimals") is not None else {})}
@@ -103,6 +105,7 @@ class OdsStyles:
             border_left=p["border_left"],
             currency=data.get("currency") if data else None,
             format_code=data.get("formatCode") if data else None,
+            builtin_format=data.get("builtinFormat") if data else None,
         )
         return None if fmt.is_empty() else fmt
 
@@ -243,11 +246,9 @@ class OdsStyles:
                     return {"formatCode": code, "decimals": places}
             return {"displayFormat": "number", "decimals": places}
         if kind == "date-style":
-            if any(n in names for n in ("hours", "minutes", "seconds", "am-pm")):
-                return {"displayFormat": "datetime"}
-            return {"displayFormat": "date"}
+            return _date_format(el, "datetime" if any(n in names for n in ("hours", "minutes", "seconds", "am-pm")) else "date")
         if kind == "time-style":
-            return {"displayFormat": "datetime"}
+            return _date_format(el, "datetime")
         if kind == "text-style":
             return {"displayFormat": "text"}
         return None  # boolean-style, and anything newer than this reader
@@ -284,6 +285,58 @@ class OdsStyles:
 
 
 _NUMERIC_STYLES = ("number-style", "percentage-style")
+
+#: The letters of a date part: short, long.
+_DATE_LETTERS = {
+    "day": ("d", "dd"),
+    "day-of-week": ("ddd", "dddd"),
+    "month": ("m", "mm"),
+    "year": ("yy", "yyyy"),
+    "hours": ("h", "hh"),
+    "minutes": ("m", "mm"),
+    "seconds": ("s", "ss"),
+    "am-pm": ("AM/PM", "AM/PM"),
+}
+
+
+def _date_format(el: Element, display: str) -> dict[str, Any]:
+    """A date or time style, with its layout when that is not the writer's own."""
+    month = next((p for p in ns.children_in(el, ns.NUMBER) if ns.local(p) == "month"), None)
+    if ns.attr(el, ns.NUMBER, "automatic-order") == "true" and ns.attr(month, ns.NUMBER, "textual") != "true":
+        # In the order of whoever opens the file.
+        return {"displayFormat": display, "builtinFormat": 14 if display == "date" else 22}
+    code = _date_code_of(el)
+    if code is None or code == DATE_CODES[display] or (NumFmtParser.parse(code) or {}).get("displayFormat") != display:
+        return {"displayFormat": display}
+    return {"displayFormat": display, "formatCode": code}
+
+
+def _date_code_of(el: Element) -> str | None:
+    """A date or time style as a number-format code; None for one no code
+    describes (an era, a week number)."""
+    # Hours that go past 24 are in brackets, in the first part alone.
+    elapsed = ns.attr(el, ns.NUMBER, "truncate-on-overflow") == "false"
+    code = ""
+    for part in ns.children_in(el, ns.NUMBER):
+        name = ns.local(part)
+        if name == "text":
+            text = ns.own_text(part).replace('"', "")
+            code += text if text.strip("-/:., ") == "" else f'"{text}"'
+            continue
+        if name not in _DATE_LETTERS:
+            return None
+        letters = _DATE_LETTERS[name][ns.attr(part, ns.NUMBER, "style") == "long"]
+        if name == "month" and ns.attr(part, ns.NUMBER, "textual") == "true":
+            letters = "mm" + letters
+        if elapsed and name in ("hours", "minutes", "seconds"):
+            letters = f"[{letters}]"
+            elapsed = False
+        code += letters
+        if name == "seconds":
+            # Excel shows thousandths at most.
+            places = max(0, min(3, ns.php_int(ns.attr(part, ns.NUMBER, "decimal-places") or "0")))
+            code += "." + "0" * places if places > 0 else ""
+    return code if code != "" and len(code.encode("utf-8")) <= 255 else None
 
 
 def _exactly(el: Element, fallback: dict[str, Any]) -> dict[str, Any]:

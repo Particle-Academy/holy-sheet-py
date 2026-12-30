@@ -44,7 +44,11 @@ class CellAddress:
     @staticmethod
     def parse(address: str) -> tuple[int, int] | None:
         """A1 -> (column index, 1-based row), or None when malformed."""
-        match = _A1.match(address.strip().upper())
-        if match is None:
+        address = address.strip()
+        # No sheet has an address this long, and a file can hold one of any length.
+        if len(address) > 40:
+            return None
+        match = _A1.match(address.upper())
+        if match is None or len(match.group(1)) > 12:
             return None
         return CellAddress.index(match.group(1)), int(match.group(2))

@@ -41,6 +41,8 @@ class CellFormat:
     border_right_style: str | None = None
     border_bottom_style: str | None = None
     border_left_style: str | None = None
+    #: 14 or 22: a date in the layout of whoever opens the file (LOCALE_DATES).
+    builtin_format: int | None = None
 
     def key(self) -> tuple:
         """Stable dedup key for StylesRegistry.
@@ -67,6 +69,7 @@ class CellFormat:
             self.border_right_style,
             self.border_bottom_style,
             self.border_left_style,
+            self.builtin_format,
         )
 
     def is_empty(self) -> bool:
@@ -86,6 +89,7 @@ class CellFormat:
             and self.border_left is None
             and self.currency is None
             and self.format_code is None
+            and self.builtin_format is None
         )
 
     @staticmethod
@@ -120,6 +124,7 @@ class CellFormat:
             border_right_style=right_style,
             border_bottom_style=bottom_style,
             border_left_style=left_style,
+            builtin_format=data["builtinFormat"] if type(data.get("builtinFormat")) is int else None,
         )
 
     def merge_with(self, other: "CellFormat | None") -> "CellFormat":
@@ -149,8 +154,19 @@ class CellFormat:
             border_right_style=other.border_right_style if other.border_right is not None else self.border_right_style,
             border_bottom_style=other.border_bottom_style if other.border_bottom is not None else self.border_bottom_style,
             border_left_style=other.border_left_style if other.border_left is not None else self.border_left_style,
+            builtin_format=other.builtin_format
+            if other.display_format is not None
+            else _coalesce(other.builtin_format, self.builtin_format),
         )
 
+
+#: Excel's built-in number formats whose layout is the reader's own, by the
+#: displayFormat they are: 5/6/2024 in one country is 06.05.2024 in another. No
+#: code says that, so the id itself is kept. Mirrors PHP `CellFormat::LOCALE_DATES`.
+LOCALE_DATES = {14: "date", 22: "datetime"}
+
+#: The layout a date has when nothing says otherwise.
+DATE_CODES = {"date": "yyyy-mm-dd", "datetime": "yyyy-mm-dd hh:mm:ss"}
 
 #: The line styles a border side can have. `thin` is the default, and a bare colour means it.
 BORDER_STYLES = ("thin", "medium", "thick", "dashed", "dotted", "double")

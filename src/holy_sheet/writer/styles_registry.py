@@ -13,7 +13,7 @@ from __future__ import annotations
 from typing import Any
 
 from ..helpers.xml import xml_escape_raw
-from ..workbook.cell_format import CellFormat
+from ..workbook.cell_format import DATE_CODES, LOCALE_DATES, CellFormat
 from .format.num_fmt_builder import NumFmtBuilder
 
 
@@ -130,6 +130,15 @@ class StylesRegistry:
             code = fmt.format_code
         if code is None:
             return 0
+        # A date in the reader's own layout has a number, and no code of its own.
+        display = fmt.display_format
+        if (
+            fmt.builtin_format is not None
+            and display in DATE_CODES
+            and code == DATE_CODES[display]
+            and LOCALE_DATES.get(fmt.builtin_format) == display
+        ):
+            return fmt.builtin_format
         if code in self._num_fmt_index:
             return self._num_fmt_index[code]
         num_fmt_id = self._next_num_fmt_id
