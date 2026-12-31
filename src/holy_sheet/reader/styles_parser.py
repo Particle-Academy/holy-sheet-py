@@ -8,7 +8,7 @@ directly.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from xml.etree.ElementTree import Element
 
 from ..workbook.cell_format import BORDER_STYLES, DATE_CODES, LOCALE_DATES, CellFormat
@@ -16,10 +16,16 @@ from .format.num_fmt_parser import NumFmtParser
 from .ods.ns import ascii_lower, php_trim
 from .xml import attr, find, find_all, parse_xml_or_none
 
+if TYPE_CHECKING:
+    from .read_limits import ReadLimits
+
 
 class StylesParser:
     @staticmethod
-    def parse(styles_xml: bytes | str | None) -> list[CellFormat | None]:
+    def parse(styles_xml: bytes | str | None, limits: "ReadLimits | None" = None) -> list[CellFormat | None]:
+        """The styles are counted before any is built (``maxStyles``)."""
+        if limits is not None:
+            limits.styles_part("styles", styles_xml)
         root = parse_xml_or_none(styles_xml)
         if root is None:
             return []

@@ -18,6 +18,10 @@ repeat across a whole sheet.
 - ``maxMergedRegions``: the whole workbook, a repeated ODS span once for each repeat.
 - ``maxColumnDefinitions``: per sheet, its `<col>` elements.
 - ``maxSheets``: the sheets the read is asked for.
+- ``maxStyles``: the whole workbook, every entry of its style lists: in
+  xl/styles.xml the cell formats, cell style formats, named styles, fonts, fills,
+  borders, number formats and differential formats, added up; in an ODS file the
+  common and automatic styles of styles.xml and content.xml.
 - ``maxElements``: per part, its XML elements, used or not: each becomes a node.
 - ``maxAttributes``: per XML element.
 - ``maxNamespaceLookups``: the whole file, the namespace declarations in scope
@@ -55,6 +59,7 @@ DEFAULT_READ_LIMITS: dict[str, int] = {
     "maxMergedRegions": 100000,
     "maxColumnDefinitions": 16384,
     "maxSheets": 10000,
+    "maxStyles": 50000,
     "maxElements": 8388608,
     "maxAttributes": 256,
     "maxNamespaceLookups": 268435456,
@@ -62,6 +67,12 @@ DEFAULT_READ_LIMITS: dict[str, int] = {
 
 #: The most ``maxCells`` grows to by itself. An app can still set more.
 MOST_CELLS = 20000000
+
+#: The lists whose entries are styles, directly under the root of a part: .xlsx, then .ods.
+_STYLE_LISTS = frozenset({
+    "cellXfs", "cellStyleXfs", "cellStyles", "fonts", "fills", "borders", "numFmts", "dxfs",
+    "styles", "automatic-styles",
+})
 
 #: What a part used again counts for at least, so that tiny ones are bounded too.
 _LEAST_REUSED_BYTES = 4096
@@ -99,6 +110,8 @@ class ReadLimits:
         self._repeated_cells = 0
         self._text_bytes = 0
         self._merges = 0
+        #: The styles of each part counted so far, by name.
+        self._styles: dict[str, int] = {}
         self._reused_bytes = 0
         self._namespace_lookups = 0
         #: The namespace lookups of each part read so far, by name.
@@ -163,6 +176,27 @@ class ReadLimits:
     def sheets(self, count: int) -> None:
         """The sheets a read is about to build."""
         _check("maxSheets", self._limits["maxSheets"], count)
+
+    def styles_part(self, name: str, xml: bytes | str | None) -> None:
+        """Count the styles of a part BEFORE it is parsed, and add them to those
+        of the workbook's other parts. A part is counted once, however many times
+        it is parsed. Every entry of every list counts, whether the read uses it
+        or not. Mirrors PHP `ReadLimits::stylesPart`."""
+        if xml is None or name in self._styles:
+            return
+        count = 0
+        in_list = False
+
+        def visit(depth: int, element: str, attrib: dict[str, str]) -> None:
+            nonlocal count, in_list
+            if depth == 1:
+                in_list = element in _STYLE_LISTS
+            elif depth == 2 and in_list:
+                count += 1
+
+        stream_xml(xml, 2, visit)
+        self._styles[name] = count
+        _check("maxStyles", self._limits["maxStyles"], sum(self._styles.values()))
 
     def merged_regions(self, count: int) -> None:
         """Merged regions about to be built."""

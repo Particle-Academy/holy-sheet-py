@@ -277,7 +277,7 @@ parsed again, for a second sheet or to tell a template from a document, is count
 again: call `ReadLimits` `elements()` or `part()` once for each.
 
 **Read limits are counted BEFORE a part is parsed, never after.**
-`ReadLimits.worksheet_part()` and `shared_strings_part()` stream the part
+`ReadLimits.worksheet_part()`, `shared_strings_part()` and `styles_part()` stream the part
 through `reader/xml.py`'s `stream_xml` (the same expat, a target that builds
 nothing, fed in 1 MiB slices) before `parse_xml_or_none`. Don't move a count
 onto the parsed tree: a 500,000-row sheet reached 4.8 GB before a post-parse

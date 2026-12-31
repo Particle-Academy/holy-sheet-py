@@ -73,7 +73,8 @@ class XlsxReader:
             # relationships say; the conventional names are only the fallback
             # for a package that declares neither.
             styles_index = StylesParser.parse(
-                _workbook_part(read, workbook_rels, workbook_path, "styles", "xl/styles.xml")
+                _workbook_part(read, workbook_rels, workbook_path, "styles", "xl/styles.xml"),
+                limits,
             )
             shared_strings = SharedStringsParser.parse(
                 _workbook_part(read, workbook_rels, workbook_path, "sharedStrings", "xl/sharedStrings.xml"),

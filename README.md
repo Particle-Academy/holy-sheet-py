@@ -191,6 +191,7 @@ What a small file can multiply has limits of its own:
 | `maxMergedRegions` | 100,000 | the whole workbook, a repeated ODS span once for each repeat |
 | `maxColumnDefinitions` | 16,384, or `maxColumns` if you raise it past that | per sheet: `<col>` elements |
 | `maxSheets` | 10,000 | the sheets the read is asked for |
+| `maxStyles` | 50,000 | the whole workbook, every entry of its style lists. `.xlsx`: cell formats, cell style formats, named styles, fonts, fills, borders, number formats and differential formats, added up. `.ods`: the common and automatic styles. Raise it for a workbook you trust that has collected copies of its styles over the years |
 | `maxElements` | 8,388,608, or 1 for 8 bytes of `maxPartBytes` if that is more | per part: XML elements, used or not |
 | `maxAttributes` | 256 | per XML element, namespace declarations included |
 | `maxNamespaceLookups` | 268,435,456, or 4 for each byte of `maxPartBytes`, or 1 for each byte of `maxExpandedBytes`, whichever is most | the whole file: for each XML element and attribute, the namespace declarations in scope there. An ordinary file needs up to about 2 for each byte of its XML |
@@ -205,7 +206,7 @@ Every limit a read enforces is a setting (0.13+), in `read()` and
 (16,384), `maxPartBytes` (64 MiB), `maxExpandedBytes` (256 MiB),
 `maxCompressionRatio` (1,000), `maxRows` (1,048,576), `maxColumns` (16,384),
 `maxCells` (5,368,709), `maxSharedStrings` (20,000,000),
-`maxDataValidations` (100,000), and the eight in the table above.
+`maxDataValidations` (100,000), and the nine in the table above.
 `DEFAULT_ARCHIVE_LIMITS` and `DEFAULT_READ_LIMITS` hold the defaults. The keys
 are PHP's.
 

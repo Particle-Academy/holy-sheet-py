@@ -96,11 +96,15 @@ class OdsReader:
 
         if content is None:
             raise RuntimeError("[holy-sheet] missing content.xml")
+        # Its automatic styles, counted before the parse builds them.
+        counted.styles_part("content.xml", content)
         content_root = parse_xml_or_none(content)
         if content_root is None:
             raise RuntimeError("[holy-sheet] failed to parse content.xml")
 
-        style_index = OdsStyles(content_root, parse_xml_or_none(read("styles.xml")))
+        styles = read("styles.xml")
+        counted.styles_part("styles.xml", styles)
+        style_index = OdsStyles(content_root, parse_xml_or_none(styles))
 
         sheets: list[Sheet] = []
         spreadsheet = ns.child(ns.child(content_root, ns.OFFICE, "body"), ns.OFFICE, "spreadsheet")
