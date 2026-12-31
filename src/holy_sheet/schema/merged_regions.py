@@ -1,6 +1,7 @@
 """The same merge-address contract at validation and at reader export."""
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from ..helpers.php import is_list, type_of
@@ -10,7 +11,10 @@ _HINT = 'A merged region is an object: {"start":"A1","end":"D1"}. Use A1 cell ad
 
 
 def is_address(value: Any) -> bool:
-    cell = CellAddress.parse(value) if isinstance(value, str) else None
+    # Check the literal A1 spelling before the runtimes trim or uppercase it.
+    if not isinstance(value, str) or len(value) > 40 or re.fullmatch(r"[A-Za-z]+[0-9]+", value) is None:
+        return False
+    cell = CellAddress.parse(value)
     return cell is not None and cell[0] <= 16383 and 1 <= cell[1] <= 1048576
 
 

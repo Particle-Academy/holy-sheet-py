@@ -14,7 +14,7 @@ from tests import _oracle
 source = _oracle.php_src_root()
 fixture = source.parent / "tests/fixtures/merged-regions/cases.json" if source else Path("missing")
 CASES = json.loads(fixture.read_text(encoding="utf-8"))["cases"]
-assert len(CASES) == 34, "The shared merged-region inventory changed."
+assert len(CASES) == 40, "The shared merged-region inventory changed."
 
 
 @pytest.mark.parametrize("case", CASES, ids=lambda c: c["what"])
