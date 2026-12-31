@@ -335,7 +335,8 @@ class Validator:
         if _has(sheet, "charts"):
             errors.extend(_validate_charts(sheet["charts"], path, php_to_string(_get(sheet, "name"))))
 
-        if isinstance(sheet, dict) and "mergedRegions" in sheet:
+        # None is no merges, as it always was.
+        if isinstance(sheet, dict) and sheet.get("mergedRegions") is not None:
             for sub, expected, got, value, hint in merged_regions.problems(sheet["mergedRegions"]):
                 errors.append(_error(f"{path}.mergedRegions{sub}", expected, got, value, hint))
 
