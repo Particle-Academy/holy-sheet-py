@@ -224,6 +224,12 @@ the moment it passes `maxCells`. Measured, 500,000 rows x 10 columns (a 275 MB
 sheet part): refused at the defaults in 0.01 s at a 40 MiB process peak; with
 the part limits raised and `maxCells` at 1,000,000, refused in 4.1 s at 591 MiB.
 
+**Need less memory? Lower `maxPartBytes`.** It bounds what one sheet costs:
+a sheet that fills a whole 64 MiB part takes about 1.3 GB here and about 2 GB in
+PHP. The peak falls roughly in step with the limit:
+`limits={"maxPartBytes": 16 * 1048576}` for about a quarter of it. What the sheets of a
+workbook come to together is held by `maxExpandedBytes`.
+
 Measured, CPython 3.13, Windows 11, one read per process, every limit raised to
 admit the file (peak is the process's committed memory). PHP and Node are the
 sibling packages on the same files.
