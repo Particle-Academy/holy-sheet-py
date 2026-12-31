@@ -14,23 +14,34 @@ what moved.
 
 ### Security
 
-- **BREAKING (in a minor): a workbook may define at most 50,000 styles.** A small
-  crafted `.xlsx` or `.ods` could define any number of them, and each was built
-  whether a cell used it or not, so one upload could take all the memory of the
-  process that read it. The new limit, `maxStyles` in `limits`, is one total over
-  a workbook's style lists: cell formats, cell style formats, named styles, fonts,
-  fills, borders, number formats and differential formats, or the common and
-  automatic styles of an `.ods`. They are counted before one is built, on every
-  way a file is read and when an `.ots` is
-  converted. A file past the limit is a `ReadLimitExceeded` that
-  names it. **Who must act:** upgrade if you read files from other people; there is
-  nothing to set. An ordinary workbook is far below the limit. If one you trust is
-  refused, raise the limit for that read: `read(data, limits={"maxStyles": 200_000})`.
-- For user-supplied contents, set `source` to `bytes`; use `path` only for a
-  trusted local file. The reader now supports that explicit choice and refuses
-  a missing explicit path. Omitted options retain local guessing, while scheme
-  URLs are no longer selected as paths. Upgrade and make the source explicit at
-  upload boundaries; applications using trusted local paths can keep them.
+- **BREAKING (in a minor): a workbook may define at most 50,000 styles.** The reader
+  built every style a file defines, used or not, without a limit, so a small file
+  from a stranger could use up the server's memory. Now the styles are counted
+  first (fonts, fills, borders, number formats, cell formats and named styles
+  together), and a file over the new limit `maxStyles` is refused with
+  `ReadLimitExceeded` before they are built.
+  **Consumer action:** upgrade if you read files from other people; there is nothing
+  to set. If a workbook you trust is refused, raise the limit for that read:
+  `read(data, limits={"maxStyles": 200_000})`.
+- **BREAKING (in a minor): a workbook may hold at most 500,000 elements that are not
+  cells, strings or styles.** Defined names, comments, hyperlinks, data validations,
+  conditional formats, drawings, charts and content the reader does not know had no
+  total, and used memory the same way. Now they are counted together, for the whole
+  workbook, before they are built, and a file over the new limit
+  `maxStructureElements` is refused with `ReadLimitExceeded`. Cells do not count, so
+  a sheet full of data is not affected. A workbook of 50 sheets with 5,000 comments,
+  10,000 hyperlinks and 20 charts of 5,000 points each reads as before.
+  **Consumer action:** upgrade if you read files from other people; there is nothing
+  to set. If a workbook you trust is refused, raise the limit for that read:
+  `read(data, limits={"maxStructureElements": 2_000_000})`.
+- **You can now say whether the reader is given contents or a file name.** `from_csv`
+  accepted either in one argument and guessed which it was, so text sent by a user
+  could be taken for the name of a file on the server. The new option `source` settles
+  it: `bytes` is always contents, `path` is always a local file, and a missing file is
+  an error. Without the option the package still guesses, but never treats an address
+  such as `https://` as a file name.
+  **Consumer action:** pass `source="bytes"` wherever the contents come from a user. Code that
+  reads its own trusted files can stay as it is, or pass `path`.
 
 ### Fixed
 

@@ -22,6 +22,11 @@ repeat across a whole sheet.
   xl/styles.xml the cell formats, cell style formats, named styles, fonts, fills,
   borders, number formats and differential formats, added up; in an ODS file the
   common and automatic styles of styles.xml and content.xml.
+- ``maxStructureElements``: the whole workbook, its XML elements that are not
+  cells, strings or styles, which the limits above count (`structure_count` says
+  what is one of those): defined names, relationships, comments, hyperlinks, data
+  validations, conditional formats, drawings, charts, rows without a cell, elements
+  nobody knows. A part used again counts again.
 - ``maxElements``: per part, its XML elements, used or not: each becomes a node.
 - ``maxAttributes``: per XML element.
 - ``maxNamespaceLookups``: the whole file, the namespace declarations in scope
@@ -36,6 +41,7 @@ archive limits: positive ints keyed by name; an unknown key or anything else
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from typing import Any
 
 from ..archive.source_archive import DEFAULT_LIMITS as DEFAULT_ARCHIVE_LIMITS
@@ -44,6 +50,7 @@ from ..archive.tag_limit import check as check_tags
 from ..exceptions import ArchiveRefused, ReadLimitExceeded
 from ..workbook.cell_address import CellAddress
 from .ods.ns import php_trim
+from .structure_count import StructureCount
 from .xml import attr_local, count_xml, stream_xml
 
 #: Mirrors PHP `ReadLimits::DEFAULTS`, where the reason for each is. Five of them
@@ -60,6 +67,7 @@ DEFAULT_READ_LIMITS: dict[str, int] = {
     "maxColumnDefinitions": 16384,
     "maxSheets": 10000,
     "maxStyles": 50000,
+    "maxStructureElements": 500000,
     "maxElements": 8388608,
     "maxAttributes": 256,
     "maxNamespaceLookups": 268435456,
@@ -82,20 +90,90 @@ _DIGITS = re.compile(r"[0-9]+", re.ASCII)
 _ASCII_UPPER = str.maketrans("abcdefghijklmnopqrstuvwxyz", "ABCDEFGHIJKLMNOPQRSTUVWXYZ")
 
 
-class _SheetCount:
-    """One worksheet's running count while it streams."""
+#: What most cells hold, which is stepped over without a call (`stream_xml`).
+_PLAIN = frozenset({"v", "f"})
 
-    def __init__(self) -> None:
+
+class _SheetCount:
+    """What one worksheet part holds, counted while it streams. Mirrors PHP `WorksheetCount`."""
+
+    def __init__(self, structure: StructureCount, before: int, max_cells: int) -> None:
+        """`before`: the cells of the sheets before it."""
+        self.structure = structure
+        self._before = before
+        self._max_cells = max_cells
         self.rows = 0
         self.columns = 0
         self.cells = 0
         self.definitions = 0
         self.merges = 0
-        self.seen_cols = False
-        self.seen_sheet_data = False
-        self.seen_merges = False
-        self.inside: str | None = None  # "cols" | "sheetData" | "mergeCells" | None: the depth-1 element we are in
-        self.in_row = False
+        #: The depth-1 elements met already: only the first of each is read.
+        self._seen: set[str] = set()
+        self._inside: str | None = None  # "cols" | "sheetData" | "mergeCells" | None: the depth-1 element we are in
+        self._in_row = False
+        #: In a cell, or just after one in the same row: `structure` knows the place.
+        self._in_cell = False
+        #: Whether `structure` knows what this cell holds so far.
+        self._told = False
+        self._letters: dict[str, int] = {}
+
+    def element(self, depth: int, name: str, attrib: dict[str, str], met: set[str] | None = None) -> bool:
+        """One element, in document order. True for a cell, whose plain children need no call."""
+        if depth == 3 and self._in_cell and name == "c":
+            # Most of a sheet is cells after a cell.
+            self._told = False
+            self._cell(attrib)
+            return True
+        if depth > 3:
+            if self._in_cell and not self._told:
+                self.structure.cell(3, met or set())
+                self._told = True
+            self.structure.element(depth, name)
+            return False
+        self.structure.element(depth, name)
+        self._told = self._in_cell = False
+        if depth == 1:
+            self._inside = None
+            if name in ("cols", "sheetData", "mergeCells") and name not in self._seen:
+                self._inside = name
+                self._seen.add(name)
+        elif depth == 2:
+            self._in_row = False
+            if self._inside == "cols" and name == "col":
+                self.definitions += 1
+                self.columns = max(self.columns, _number(attr_local(attrib, "max")))
+            elif self._inside == "sheetData" and name == "row":
+                self.rows = max(self.rows, _number(attr_local(attrib, "r")))
+                self._in_row = True
+            elif self._inside == "mergeCells" and name == "mergeCell":
+                self.merges += 1
+        elif depth == 3 and self._in_row and name == "c":
+            self._in_cell = True
+            self._cell(attrib)
+            return True
+        return False
+
+    def _cell(self, attrib: dict[str, str]) -> None:
+        self.cells += 1
+        if self.cells + self._before > self._max_cells:
+            raise ReadLimitExceeded("maxCells", self._max_cells, self.cells + self._before)
+        ref = attr_local(attrib, "r") or ""
+        # The canonical form every writer emits, of a column met before; address() gives the same answer.
+        letters = ref.rstrip("0123456789")
+        column = self._letters.get(letters)
+        if column is None or not 1 <= len(ref) - len(letters) <= 15:
+            at = address(ref)
+            if at is None:
+                return
+            column, row = at
+            if len(self._letters) < 20000 and _CANONICAL.fullmatch(ref) is not None:
+                self._letters[letters] = column
+        else:
+            row = int(ref[len(letters):])
+        if column >= self.columns:
+            self.columns = column + 1
+        if row > self.rows:
+            self.rows = row
 
 
 class ReadLimits:
@@ -112,11 +190,13 @@ class ReadLimits:
         self._merges = 0
         #: The styles of each part counted so far, by name.
         self._styles: dict[str, int] = {}
+        self._structure = 0
+        #: The elements of each part that holds only structure, by name.
+        self._structure_of: dict[str, int] = {}
         self._reused_bytes = 0
         self._namespace_lookups = 0
         #: The namespace lookups of each part read so far, by name.
         self._parts_read: dict[str, int] = {}
-        self._letters: dict[str, int] = {}
 
     @classmethod
     def from_options(cls, limits: Any = None) -> "ReadLimits":
@@ -177,24 +257,25 @@ class ReadLimits:
         """The sheets a read is about to build."""
         _check("maxSheets", self._limits["maxSheets"], count)
 
-    def styles_part(self, name: str, xml: bytes | str | None) -> None:
+    def styles_part(self, name: str, xml: bytes | str | None, root: str = "ods") -> None:
         """Count the styles of a part BEFORE it is parsed, and add them to those
-        of the workbook's other parts. A part is counted once, however many times
-        it is parsed. Every entry of every list counts, whether the read uses it
+        of the workbook's other parts, and with them its elements that are neither
+        styles nor, in an .ods, cells (`root`: a place of `StructureCount`). A part
+        is counted once, however many times it is parsed. Every entry of every list counts, whether the read uses it
         or not. Mirrors PHP `ReadLimits::stylesPart`."""
         if xml is None or name in self._styles:
             return
         count = 0
         in_list = False
 
-        def visit(depth: int, element: str, attrib: dict[str, str]) -> None:
+        def visit(depth: int, element: str) -> None:
             nonlocal count, in_list
             if depth == 1:
                 in_list = element in _STYLE_LISTS
             elif depth == 2 and in_list:
                 count += 1
 
-        stream_xml(xml, 2, visit)
+        self._counting(root, xml, visit)
         self._styles[name] = count
         _check("maxStyles", self._limits["maxStyles"], sum(self._styles.values()))
 
@@ -213,32 +294,82 @@ class ReadLimits:
         self._text_bytes += count
         _check("maxRepeatedTextBytes", self._limits["maxRepeatedTextBytes"], self._text_bytes)
 
-    def part(self, name: str, data: bytes) -> bool:
+    def part(self, name: str, data: bytes, mixed: bool = False) -> bool:
         """One part of the package, BEFORE it is parsed. Refuses more elements,
         or more attributes on one element, than the limits allow: every element
         of a part becomes a node, used or not. A part read a second time (many
         sheets may name one part) costs its bytes again, and those count against
         ``maxExpandedBytes`` as the first reading's did, and its namespace lookups
-        count again. True when it was read before. Mirrors PHP `ReadLimits::part`."""
+        count again. True when it was read before. Mirrors PHP `ReadLimits::part`.
+
+        `mixed`: a worksheet, the shared strings, the styles or an .ods part, whose
+        elements are not all structure. `worksheet_part`, `shared_strings_part` and
+        `styles_part` count those that are, and the caller goes on to one of them."""
+        again = self._bytes_of(name, data, mixed)
+        if not mixed:
+            self._add_structure(self._structure_of[name])
+        return again
+
+    def _bytes_of(self, name: str, data: bytes, mixed: bool) -> bool:
         if name in self._parts_read:
             self._reused_bytes += max(len(data), _LEAST_REUSED_BYTES)
             if self._reused_bytes > self.archive["maxExpandedBytes"]:
                 raise ArchiveRefused("archive_limit", "maxExpandedBytes", self.archive["maxExpandedBytes"], self._reused_bytes)
             self._namespace_lookups += self._parts_read[name]
             _check("maxNamespaceLookups", self._limits["maxNamespaceLookups"], self._namespace_lookups)
+            if not mixed and name not in self._structure_of:
+                self._structure_of[name] = self._count_elements(data, True)
             return True
         before = self._namespace_lookups
-        self.elements(data)
+        elements = self._nodes(data, not mixed)
+        if not mixed:
+            self._structure_of[name] = elements
         self._parts_read[name] = self._namespace_lookups - before
         return False
+
+    def declaration(self, data: bytes) -> None:
+        """A part that says what the package is, before it is parsed: all of it is structure."""
+        self._add_structure(self._nodes(data, True))
 
     def elements(self, data: bytes) -> None:
         """The elements of one part, the attributes of each and the namespace
         lookups of the file with it, against the limits, before it is parsed."""
+        self._nodes(data, False)
+
+    def _nodes(self, data: bytes, structure: bool) -> int:
         self._namespace_lookups = check_tags(
             data, self._limits["maxAttributes"], self._limits["maxNamespaceLookups"], self._namespace_lookups
         )
-        count_xml(data, self._limits["maxElements"], lambda count: _check("maxElements", self._limits["maxElements"], count))
+        return self._count_elements(data, structure)
+
+    def _count_elements(self, data: bytes, structure: bool) -> int:
+        """The elements of a part, at most those the limits still allow; exact when they are `structure`."""
+        most = self._limits["maxElements"]
+        left = self._limits["maxStructureElements"] - self._structure if structure else most
+
+        def over(count: int) -> None:
+            _check("maxElements", most, count)
+            self._add_structure(left + 1)
+
+        return count_xml(data, min(most, left), over, structure)
+
+    def _add_structure(self, elements: int) -> None:
+        """More elements that are neither cells, strings nor styles."""
+        most = self._limits["maxStructureElements"]
+        self._structure += elements
+        # One past it, however many more there are: a part that streams is left there too.
+        _check("maxStructureElements", most, min(self._structure, most + 1))
+
+    def _counting(self, root: str, xml: bytes | str | None, visit: Callable[[int, str], None]) -> None:
+        """`stream_xml`, with the structure of the part counted while it is gone through."""
+        structure = StructureCount(root, self._structure, self._limits["maxStructureElements"])
+
+        def element(depth: int, name: str, attrib: dict[str, str]) -> None:
+            structure.element(depth, name)
+            visit(depth, name)
+
+        stream_xml(xml, element)
+        self._structure = structure.total()
 
     def sheet(self, rows: int, columns: int, cells: int) -> None:
         """One sheet's extent and cell count, checked in order: rows, columns, cells."""
@@ -250,7 +381,8 @@ class ReadLimits:
     def worksheet_part(self, xml: bytes | str | None, again: bool = False) -> None:
         """Count a worksheet part BEFORE it is parsed: the highest row a
         `<row r>` or a cell uses, the highest column a cell or a `<col max>`
-        uses, and every `<c>`. Streams the part (`stream_xml`), building no
+        uses, and every `<c>`, and with them the elements that are no part of a
+        cell. Streams the part (`stream_xml`), building no
         tree: until 0.13.0 this walked the parsed tree, so a limit refused a
         10,000,000-cell sheet only after the whole tree existed. Matches what the
         parse reads: the root's first `cols` and `sheetData`, their `col` / `row`
@@ -258,38 +390,10 @@ class ReadLimits:
         the moment the workbook passes ``maxCells`` (the message says "at
         least"); a malformed part is counted up to the error. Mirrors PHP
         `ReadLimits::worksheetPart`."""
-        count = _SheetCount()
-        max_cells = self._limits["maxCells"]
-
-        def visit(depth: int, name: str, attrib: dict[str, str]) -> None:
-            if depth == 1:
-                count.inside = None
-                if name == "cols" and not count.seen_cols:
-                    count.inside, count.seen_cols = "cols", True
-                elif name == "sheetData" and not count.seen_sheet_data:
-                    count.inside, count.seen_sheet_data = "sheetData", True
-                elif name == "mergeCells" and not count.seen_merges:
-                    count.inside, count.seen_merges = "mergeCells", True
-                return
-            if depth == 2:
-                count.in_row = False
-                if count.inside == "cols" and name == "col":
-                    count.definitions += 1
-                    count.columns = max(count.columns, _number(attr_local(attrib, "max")))
-                elif count.inside == "sheetData" and name == "row":
-                    count.rows = max(count.rows, _number(attr_local(attrib, "r")))
-                    count.in_row = True
-                elif count.inside == "mergeCells" and name == "mergeCell":
-                    count.merges += 1
-                return
-            if depth != 3 or not count.in_row or name != "c":
-                return
-            count.cells += 1
-            if count.cells + self._cells > max_cells:
-                raise ReadLimitExceeded("maxCells", max_cells, count.cells + self._cells)
-            count.columns, count.rows = self._cell_extent(attr_local(attrib, "r") or "", count.columns, count.rows)
-
-        stream_xml(xml, 3, visit)
+        structure = StructureCount("sheet", self._structure, self._limits["maxStructureElements"])
+        count = _SheetCount(structure, self._cells, self._limits["maxCells"])
+        stream_xml(xml, count.element, _PLAIN)
+        self._structure = structure.total()
         self.sheet(count.rows, count.columns, count.cells)
         if again:
             self.repeated_cells(count.cells)
@@ -301,28 +405,13 @@ class ReadLimits:
         Mirrors PHP `ReadLimits::sharedStringsPart`."""
         count = 0
 
-        def visit(depth: int, name: str, attrib: dict[str, str]) -> None:
+        def visit(depth: int, name: str) -> None:
             nonlocal count
             if depth == 1 and name == "si":
                 count += 1
 
-        stream_xml(xml, 1, visit)
+        self._counting("strings", xml, visit)
         self.shared_strings(count)
-
-    def _cell_extent(self, ref: str, columns: int, rows: int) -> tuple[int, int]:
-        """The extent one cell address adds: (columns, rows) after it."""
-        m = _CANONICAL.fullmatch(ref)
-        if m is not None:
-            # The canonical form every writer emits; address() gives the same answer.
-            letters = m.group(1)
-            col_index = self._letters.get(letters)
-            if col_index is None:
-                col_index = CellAddress.index(letters)
-                if len(self._letters) < 20000:
-                    self._letters[letters] = col_index
-            return max(columns, col_index + 1), max(rows, int(m.group(2)))
-        at = address(ref)
-        return (columns, rows) if at is None else (max(columns, at[0] + 1), max(rows, at[1]))
 
 
 def text_bytes(*texts: Any) -> int:

@@ -25,7 +25,7 @@ class StylesParser:
     def parse(styles_xml: bytes | str | None, limits: "ReadLimits | None" = None) -> list[CellFormat | None]:
         """The styles are counted before any is built (``maxStyles``)."""
         if limits is not None:
-            limits.styles_part("styles", styles_xml)
+            limits.styles_part("styles", styles_xml, "styles")
         root = parse_xml_or_none(styles_xml)
         if root is None:
             return []

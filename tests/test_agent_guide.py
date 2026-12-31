@@ -10,7 +10,7 @@ import hashlib
 
 from holy_sheet import guide
 
-AGENT_GUIDE_SHA256 = "9091ed732c9f77e29c604a1d79ed49d24417df49cf6e80dc27fe7f43375f08d0"
+AGENT_GUIDE_SHA256 = "3d9eba5e11fed507e0e3f8f4f38f0bfd7a1803967fd1c75f074906b3fc339c36"
 
 
 def test_returns_the_guide_and_it_is_the_shared_one() -> None:

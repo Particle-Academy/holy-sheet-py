@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable
+from typing import Any
 from xml.etree import ElementTree
 
 _BOMS = (b"\xef\xbb\xbf", b"\xff\xfe", b"\xfe\xff")
@@ -146,19 +147,27 @@ _ASCII_BASED = re.compile(
 )
 
 
-def count_xml(data: bytes, max_elements: int, over: Callable[[int], None]) -> None:
+def count_xml(data: bytes, max_elements: int, over: Callable[[int], None], exact: bool = False) -> int:
     """Refuse a part that would parse into too much, BEFORE it is parsed:
     ``over(count)`` is called when its elements pass the limit, and raises.
     Every ordinary part is settled by counting `<`, which no element goes
     without; only a part with more of them than elements allowed is looked at
-    tag by tag. Mirrors PHP `PartXml::count`."""
+    tag by tag. Returns how many there are when `exact`, and otherwise at least as
+    many. Mirrors PHP `PartXml::count`."""
+    most = 0
     for text in _countable(data):
         starts = text.count(b"<") - text.count(b"</")
-        if starts <= max_elements:
+        if starts <= max_elements and not exact:
+            most = max(most, starts)
             continue
         # Without a comment or CDATA to hold a `<`, that count is of elements.
-        if b"<!" not in text and starts - text.count(b"<?") > max_elements:
-            over(max_elements + 1)
+        instructions = text.count(b"<?")
+        if b"<!" not in text:
+            if starts - instructions > max_elements:
+                over(max_elements + 1)
+            if instructions <= 1:
+                most = max(most, starts - instructions)
+                continue
         elements = 0
         for match in _TAG.finditer(text):
             if match.group("stop") is not None:
@@ -168,6 +177,8 @@ def count_xml(data: bytes, max_elements: int, over: Callable[[int], None]) -> No
             elements += 1
             if elements > max_elements:
                 over(elements)
+        most = max(most, elements)
+    return most
 
 
 def _countable(data: bytes) -> list[bytes]:
@@ -189,17 +200,29 @@ def _countable(data: bytes) -> list[bytes]:
 
 class _StreamTarget:
     """An XMLParser target that builds nothing: it reports elements to `visit`
-    down to `max_depth` (the root is 0) and keeps only the depth."""
+    (the root is at depth 0) and keeps only the depth."""
 
-    def __init__(self, max_depth: int, visit: Callable[[int, str, dict[str, str]], None]) -> None:
+    def __init__(self, visit: Callable[..., Any], once: frozenset[str]) -> None:
         self._depth = -1
-        self._max_depth = max_depth
         self._visit = visit
+        self._once = once
+        #: The depth of children that need no call, or -1, and those met there.
+        self._plain = -1
+        self._met: set[str] = set()
 
     def start(self, tag: str, attrib: dict[str, str]) -> None:
-        self._depth += 1
-        if self._depth <= self._max_depth:
-            self._visit(self._depth, local_name(tag), attrib)
+        depth = self._depth = self._depth + 1
+        name = tag.rpartition("}")[2]
+        if depth == self._plain and name in self._once and name not in self._met:
+            self._met.add(name)
+        elif depth >= self._plain >= 0:
+            self._plain = -1
+            self._visit(depth, name, attrib, self._met)
+        elif self._visit(depth, name, attrib) is True:
+            self._plain = depth + 1
+            self._met.clear()
+        else:
+            self._plain = -1
 
     def end(self, tag: str) -> None:
         self._depth -= 1
@@ -215,15 +238,21 @@ class _StreamTarget:
 _STREAM_CHUNK = 1 << 20
 
 
-def stream_xml(data: bytes | str | None, max_depth: int, visit: Callable[[int, str, dict[str, str]], None]) -> bool:
+def stream_xml(
+    data: bytes | str | None, visit: Callable[..., Any], once: frozenset[str] = frozenset()
+) -> bool:
     """Stream a part's elements without building a tree: `visit(depth, local
-    name, attributes)` for every element down to `max_depth`. The same parser
+    name, attributes)` for every element. The same parser
     as `parse_xml`, so it sees the elements the parse would build; it is how a
     read counts a part BEFORE the parse that holds all of it (a 275 MB worksheet
     parses into gigabytes). A DOCTYPE raises `UnsupportedFormatException`, as
     `parse_xml_or_none` does. Returns False for a malformed or unreadable part:
     the elements up to the error were visited, which is what lets a limit refuse
     a part the parser would only call malformed after building most of it.
+    `once`: names of children not worth a call. In an element for which `visit`
+    returned True, the first child of each of these names is stepped over; at the
+    first thing else in it, `visit` gets those met until then as a fourth argument,
+    and every element after that. A million cells hold a `<v>` each.
     Mirrors PHP `PartXml::stream`."""
     if data is None:
         return False
@@ -232,7 +261,7 @@ def stream_xml(data: bytes | str | None, max_depth: int, visit: Callable[[int, s
         from ..exceptions import UnsupportedFormatException
 
         raise UnsupportedFormatException.refused_part()
-    parser = ElementTree.XMLParser(target=_StreamTarget(max_depth, visit))
+    parser = ElementTree.XMLParser(target=_StreamTarget(visit, once))
     view = memoryview(raw)
     try:
         for at in range(0, len(view), _STREAM_CHUNK):

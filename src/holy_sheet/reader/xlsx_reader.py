@@ -55,9 +55,10 @@ class XlsxReader:
         #: The parts read more than once: what they hold is there again for a few bytes.
         again: set[str] = set()
 
-        def read(name: str) -> bytes | None:
+        def read(name: str, mixed: bool = False) -> bytes | None:
+            """`mixed`: a part whose own parser counts what in it is structure (`ReadLimits.part`)."""
             data = archive.read(name)
-            if data is not None and limits.part(name, data):
+            if data is not None and limits.part(name, data, mixed):
                 again.add(name)
             return data
 
@@ -117,7 +118,7 @@ class XlsxReader:
                     raise MissingPartException(None, workbook_path, rel_id)
 
                 sheet_path = RelsParser.resolve(workbook_path, sheet_rel["Target"])
-                worksheet_xml = _require(read, sheet_path, workbook_path, rel_id)
+                worksheet_xml = _require(read, sheet_path, workbook_path, rel_id, True)
 
                 # The sheet's own rels part sits beside it, named after its
                 # actual part -- not after its position in the tab strip, which
@@ -218,17 +219,17 @@ def _parse_doc_props(core_xml: bytes | None) -> dict[str, Any]:
     return meta
 
 
-def _require(read: Callable[[str], bytes | None], part: str, source: str, rel_id: str) -> bytes:
+def _require(read: Callable[..., bytes | None], part: str, source: str, rel_id: str, mixed: bool = False) -> bytes:
     """A part a relationship points at. Missing, it raises: a part skipped
     silently is how a workbook read as having no sheets and no error."""
-    data = read(part)
+    data = read(part, mixed)
     if data is None:
         raise MissingPartException(part, source, rel_id)
     return data
 
 
 def _workbook_part(
-    read: Callable[[str], bytes | None],
+    read: Callable[..., bytes | None],
     workbook_rels: dict[str, dict[str, str]],
     workbook_path: str,
     rel_type: str,
@@ -240,5 +241,5 @@ def _workbook_part(
     declared part that is missing raises. Mirrors PHP `XlsxReader::workbookPart`."""
     for rel_id, rel in workbook_rels.items():
         if not RelsParser.is_external(rel) and rel["Type"].endswith("/" + rel_type):
-            return _require(read, RelsParser.resolve(workbook_path, rel["Target"]), workbook_path, rel_id)
-    return read(fallback)
+            return _require(read, RelsParser.resolve(workbook_path, rel["Target"]), workbook_path, rel_id, True)
+    return read(fallback, True)

@@ -83,26 +83,26 @@ class OdsReader:
         archive = data if isinstance(data, SourceArchive) else open_for_reading(data, None, self._limits.archive)
         kind = source_kind(archive, counted)
 
-        def read(name: str) -> bytes | None:
+        def read(name: str, mixed: bool = False) -> bytes | None:
             """One part, counted before anything parses it."""
             data = parts[name]
             if data is not None:
-                counted.part(name, data)
+                counted.part(name, data, mixed)
             return data
 
         with archive:
             parts = {name: _read(archive, name) for name in ("content.xml", "styles.xml", "settings.xml", "meta.xml")}
-        content = read("content.xml")
+        content = read("content.xml", True)
 
         if content is None:
             raise RuntimeError("[holy-sheet] missing content.xml")
-        # Its automatic styles, counted before the parse builds them.
+        # Its automatic styles and its structure, counted before the parse builds them.
         counted.styles_part("content.xml", content)
         content_root = parse_xml_or_none(content)
         if content_root is None:
             raise RuntimeError("[holy-sheet] failed to parse content.xml")
 
-        styles = read("styles.xml")
+        styles = read("styles.xml", True)
         counted.styles_part("styles.xml", styles)
         style_index = OdsStyles(content_root, parse_xml_or_none(styles))
 

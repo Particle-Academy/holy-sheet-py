@@ -116,7 +116,7 @@ def source_kind(archive: PackageView, limits: "ReadLimits | None" = None) -> str
     types = archive.read("[Content_Types].xml")
     if types is not None:
         try:
-            limits.elements(types)
+            limits.declaration(types)
         except UnsupportedFormatException:
             raise UnsupportedFormatException.refused_declaration() from None
         # Reading this as merely unparsable would make the package a plain
@@ -154,7 +154,7 @@ def convert(data: bytes, to: str | None = None) -> bytes:
     types = archive.read("[Content_Types].xml")
     mimetype = archive.read("mimetype")
     if types is not None:
-        limits.elements(types)
+        limits.declaration(types)
         declared = _declarations(types)
         if declared is None:
             raise OfficeTemplateRefused("not_convertible")
@@ -185,7 +185,7 @@ def convert(data: bytes, to: str | None = None) -> bytes:
         replacements["mimetype"] = value.encode("latin-1")
         manifest = archive.read("META-INF/manifest.xml")
         if manifest is not None:
-            limits.elements(manifest)
+            limits.declaration(manifest)
             moved = _rewrite_manifest_root(manifest.decode("latin-1"), source, value)
             if moved is not None:
                 replacements["META-INF/manifest.xml"] = moved.encode("latin-1")
@@ -228,8 +228,8 @@ def _odf_kind(archive: PackageView, mimetype: str, limits: "ReadLimits") -> str:
         if mimetype.startswith("application/vnd.oasis.opendocument.") and mimetype.endswith("-template"):
             raise OfficeTemplateRefused("family_mismatch")
         return DOCUMENT
-    for part in ("content.xml", "META-INF/manifest.xml"):
-        limits.elements(archive.read(part) or b"")
+    limits.elements(archive.read("content.xml") or b"")
+    limits.declaration(archive.read("META-INF/manifest.xml") or b"")
     limits.styles_part("content.xml", archive.read("content.xml"))
     content = parse_xml_or_none(archive.read("content.xml"))
     body = _first_by_local_name(content, "body") if content is not None else None

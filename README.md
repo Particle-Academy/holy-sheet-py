@@ -1,14 +1,5 @@
 # holy-sheet
 
-## Reading user-supplied contents
-
-For uploaded contents, select `source: "bytes"` in the reader's options; for CSV,
-this means the text itself. A trusted local filename may use `source: "path"`;
-a missing file is an error. Without the option, local guessing remains for
-compatibility, but `scheme://` is never a pathname. The host must choose this
-option, not the upload or the model. Byte-only Python readers already take
-contents without guessing; this option applies to Python's `from_csv`.
-
 [![Fancified](art/fancified.svg)](https://particle.academy)
 
 Zero-dependency `.xlsx` **writer + reader + formula linter** for agentic document
@@ -48,6 +39,15 @@ data = holy_sheet.to_bytes(schema)          # bytes, for an HTTP response
 > with install commands and docs, alongside the rest of the kit. How an agent
 > installs and uses this package is in [AGENTS.md](https://github.com/Particle-Academy/holy-sheet-py/blob/main/AGENTS.md).
 <!-- fancy-agents-note:end -->
+
+## Reading user-supplied contents
+
+For uploaded contents, select `source: "bytes"` in the reader's options; for CSV,
+this means the text itself. A trusted local filename may use `source: "path"`;
+a missing file is an error. Without the option, local guessing remains for
+compatibility, but `scheme://` is never a pathname. The host must choose this
+option, not the upload or the model. Byte-only Python readers already take
+contents without guessing; this option applies to Python's `from_csv`.
 
 ## The schema is the point
 
@@ -192,6 +192,7 @@ What a small file can multiply has limits of its own:
 | `maxColumnDefinitions` | 16,384, or `maxColumns` if you raise it past that | per sheet: `<col>` elements |
 | `maxSheets` | 10,000 | the sheets the read is asked for |
 | `maxStyles` | 50,000 | the whole workbook, every entry of its style lists. `.xlsx`: cell formats, cell style formats, named styles, fonts, fills, borders, number formats and differential formats, added up. `.ods`: the common and automatic styles. Raise it for a workbook you trust that has collected copies of its styles over the years |
+| `maxStructureElements` | 500,000 | the whole workbook, every XML element that is not a cell, a string or a style: defined names, relationships, comments and their authors, hyperlinks, data validations, conditional formats, drawings, charts, rows without a cell, and elements the reader does not know, wherever they are. A part used twice counts twice. Raise it for a workbook you trust with very many comments or chart points |
 | `maxElements` | 8,388,608, or 1 for 8 bytes of `maxPartBytes` if that is more | per part: XML elements, used or not |
 | `maxAttributes` | 256 | per XML element, namespace declarations included |
 | `maxNamespaceLookups` | 268,435,456, or 4 for each byte of `maxPartBytes`, or 1 for each byte of `maxExpandedBytes`, whichever is most | the whole file: for each XML element and attribute, the namespace declarations in scope there. An ordinary file needs up to about 2 for each byte of its XML |
@@ -206,7 +207,7 @@ Every limit a read enforces is a setting (0.13+), in `read()` and
 (16,384), `maxPartBytes` (64 MiB), `maxExpandedBytes` (256 MiB),
 `maxCompressionRatio` (1,000), `maxRows` (1,048,576), `maxColumns` (16,384),
 `maxCells` (5,368,709), `maxSharedStrings` (20,000,000),
-`maxDataValidations` (100,000), and the nine in the table above.
+`maxDataValidations` (100,000), and the ten in the table above.
 `DEFAULT_ARCHIVE_LIMITS` and `DEFAULT_READ_LIMITS` hold the defaults. The keys
 are PHP's.
 

@@ -285,6 +285,15 @@ count could refuse it. And never `read(limit + 1)` a file: `read(n)` allocates
 n bytes up front, so a raised `maxArchiveBytes` of 4 GiB cost 4 GiB on a 2 KB
 file. `read_file_bounded` reads `min(size, limit) + 1`.
 
+**Everything that is not a cell, a string or a style is counted by `src/holy_sheet/reader/structure_count.py`.**
+Its tables name the elements a reader expects in each place and are the same in all
+three ports; an element that is not in them, a second one where one is expected, and
+anything inside those count toward `maxStructureElements`. When the reader starts to
+read a new element of a sheet, a string or a style, add it to the tables in all three
+ports, or an ordinary file will be charged for it. A new part goes through
+`ReadLimits.part()` before it is parsed. The shared cases are `structureLimits` in the PHP
+repo's `read-options/cases.json`.
+
 **Dates parse in UTC, from an explicit grammar.** Not `datetime.fromisoformat`,
 whose accepted set changed in Python 3.11 — that would make a cell's serial
 depend on the interpreter. Not PHP's `DateTimeImmutable` grammar either, which

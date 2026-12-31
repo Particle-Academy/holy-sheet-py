@@ -94,6 +94,9 @@ _LIMIT_WORDS = {
     "maxColumnDefinitions": ("a sheet has", "column definition", "column definitions", ""),
     "maxSheets": ("the workbook has", "sheet", "sheets", ""),
     "maxStyles": ("the workbook has at least", "style", "styles", "at least "),
+    "maxStructureElements": (
+        "besides cells, strings and styles, the workbook has at least", "XML element", "XML elements", "at least ",
+    ),
     "maxElements": ("one part has at least", "XML element", "XML elements", "at least "),
     "maxAttributes": ("one XML element has", "attribute", "attributes", ""),
     "maxNamespaceLookups": ("the workbook takes at least", "namespace lookup", "namespace lookups", "at least "),
