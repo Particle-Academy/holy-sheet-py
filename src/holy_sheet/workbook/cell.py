@@ -15,7 +15,7 @@ from .cell_format import CellFormat
 CellValue = str | int | float | bool | None
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Cell:
     address: str
     value: CellValue = None
