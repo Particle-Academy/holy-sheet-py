@@ -95,6 +95,7 @@ _LIMIT_WORDS = {
     "maxSheets": ("the workbook has", "sheet", "sheets", ""),
     "maxElements": ("one part has at least", "XML element", "XML elements", "at least "),
     "maxAttributes": ("one XML element has", "attribute", "attributes", ""),
+    "maxNamespaceLookups": ("the workbook takes at least", "namespace lookup", "namespace lookups", "at least "),
 }
 
 
@@ -242,6 +243,17 @@ class UnsupportedFormatException(RuntimeError):
         return cls(
             f"[holy-sheet] cannot read {path if path is not None else 'this file'}: "
             "one of its XML parts carries a DOCTYPE, which no spreadsheet part has",
+            path,
+        )
+
+    @classmethod
+    def unreadable_encoding(cls, path: str | None = None) -> "UnsupportedFormatException":
+        """A part is in an encoding no spreadsheet program writes, so what it
+        holds cannot be counted before it is parsed. Mirrors PHP
+        `UnsupportedFormatException::unreadableEncoding`."""
+        return cls(
+            f"[holy-sheet] cannot read {path if path is not None else 'this file'}: "
+            "one of its XML parts is in an encoding that spreadsheet files do not use",
             path,
         )
 

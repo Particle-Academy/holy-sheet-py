@@ -115,7 +115,10 @@ def source_kind(archive: PackageView, limits: "ReadLimits | None" = None) -> str
         limits = ReadLimits.from_options()
     types = archive.read("[Content_Types].xml")
     if types is not None:
-        limits.elements(types)
+        try:
+            limits.elements(types)
+        except UnsupportedFormatException:
+            raise UnsupportedFormatException.refused_declaration() from None
         # Reading this as merely unparsable would make the package a plain
         # document, and every declaration in it would go unchecked.
         from ..reader.xml import is_refused
@@ -137,8 +140,12 @@ def convert(data: bytes, to: str | None = None) -> bytes:
     """
     if to is not None and to not in (DOCUMENT, TEMPLATE):
         raise OfficeTemplateRefused("bad_target")
+    from ..reader.read_limits import ReadLimits
+
     archive = SourceArchive.open(data)
-    kind = source_kind(archive)
+    # One count for all that is parsed below, a part once for each time.
+    limits = ReadLimits.from_options()
+    kind = source_kind(archive, limits)
     target = to if to is not None else (DOCUMENT if kind == TEMPLATE else TEMPLATE)
     if target == kind:
         raise OfficeTemplateRefused(f"already_{kind}")
@@ -147,6 +154,7 @@ def convert(data: bytes, to: str | None = None) -> bytes:
     types = archive.read("[Content_Types].xml")
     mimetype = archive.read("mimetype")
     if types is not None:
+        limits.elements(types)
         declared = _declarations(types)
         if declared is None:
             raise OfficeTemplateRefused("not_convertible")
@@ -177,6 +185,7 @@ def convert(data: bytes, to: str | None = None) -> bytes:
         replacements["mimetype"] = value.encode("latin-1")
         manifest = archive.read("META-INF/manifest.xml")
         if manifest is not None:
+            limits.elements(manifest)
             moved = _rewrite_manifest_root(manifest.decode("latin-1"), source, value)
             if moved is not None:
                 replacements["META-INF/manifest.xml"] = moved.encode("latin-1")
@@ -184,7 +193,7 @@ def convert(data: bytes, to: str | None = None) -> bytes:
         raise OfficeTemplateRefused("not_convertible")
 
     out = _rebuild(archive, replacements)
-    if source_kind(SourceArchive.open(out)) != target:
+    if source_kind(SourceArchive.open(out), limits) != target:
         raise RuntimeError("Template conversion did not produce the requested kind.")
     return out
 

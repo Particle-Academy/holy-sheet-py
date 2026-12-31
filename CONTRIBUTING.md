@@ -269,6 +269,13 @@ reads only the prolog, and what the parser reports through
 `_RefusingBuilder.doctype` is what decides. `tests/test_doctype_refusal.py` holds
 the cases.
 
+**What would keep the parser busy is counted by `archive/tag_limit.py`, before the parse.** It is the
+same file in last-word and dark-slide: only the import and `_refuse()` are ours, so a fix there is
+copied here line for line, and the other way. The cases all of them share are in
+`attribute-limit-cases.json`, one file with one content in each repo. A part that is
+parsed again, for a second sheet or to tell a template from a document, is counted
+again: call `ReadLimits` `elements()` or `part()` once for each.
+
 **Read limits are counted BEFORE a part is parsed, never after.**
 `ReadLimits.worksheet_part()` and `shared_strings_part()` stream the part
 through `reader/xml.py`'s `stream_xml` (the same expat, a target that builds

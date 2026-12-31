@@ -294,7 +294,7 @@ hint, and `IFERROR` is not in it (guard with `IF` instead).
   `maxEntries`, `maxPartBytes`, `maxExpandedBytes`, `maxCompressionRatio`, `maxRows`,
   `maxColumns`, `maxCells`, `maxSharedStrings`, `maxDataValidations`, `maxRepeatedCells`,
   `maxRepeatedTextBytes`, `maxMergedRegions`, `maxColumnDefinitions`, `maxSheets`, `maxElements`,
-  `maxAttributes`. A refusal (`ReadLimitExceeded`, or
+  `maxAttributes`, `maxNamespaceLookups`. A refusal (`ReadLimitExceeded`, or
   `ArchiveRefused` with reason `archive_limit`) names the limit, its maximum and what
   the file needs, e.g. `maxPartBytes is 67,108,864; this file needs at least 275,497,997`.
   Report that to the person; do not raise a limit on your own, it is the host's setting.

@@ -184,6 +184,7 @@ What a small file can multiply has limits of its own:
 | `maxSheets` | 10,000 | the sheets the read is asked for |
 | `maxElements` | 8,388,608, or 1 for 8 bytes of `maxPartBytes` if that is more | per part: XML elements, used or not |
 | `maxAttributes` | 256 | per XML element, namespace declarations included |
+| `maxNamespaceLookups` | 268,435,456, or 4 for each byte of `maxPartBytes`, or 1 for each byte of `maxExpandedBytes`, whichever is most | the whole file: for each XML element and attribute, the namespace declarations in scope there. An ordinary file needs up to about 2 for each byte of its XML |
 
 `maxCells` is 1 for 50 bytes of `maxExpandedBytes` when you raise that and the
 result is more than the default, to 20,000,000.
@@ -195,7 +196,7 @@ Every limit a read enforces is a setting (0.13+), in `read()` and
 (16,384), `maxPartBytes` (64 MiB), `maxExpandedBytes` (256 MiB),
 `maxCompressionRatio` (1,000), `maxRows` (1,048,576), `maxColumns` (16,384),
 `maxCells` (5,368,709), `maxSharedStrings` (20,000,000),
-`maxDataValidations` (100,000), and the seven in the table above.
+`maxDataValidations` (100,000), and the eight in the table above.
 `DEFAULT_ARCHIVE_LIMITS` and `DEFAULT_READ_LIMITS` hold the defaults. The keys
 are PHP's.
 

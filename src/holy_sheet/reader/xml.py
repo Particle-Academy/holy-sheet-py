@@ -86,6 +86,7 @@ def prolog_declares_doctype(raw: bytes) -> bool:
             close = b"?>"
         elif raw.startswith(b"<!--", at):
             close = b"-->"
+            at += 4  # `<!-->` only begins a comment
         else:
             return raw[at : at + 9].lower() == b"<!doctype"
         end = raw.find(close, at)
@@ -134,12 +135,10 @@ def _is_too_deep(root: ElementTree.Element) -> bool:
 #: One tag, or what holds a `<` that is none. Possessive, so nothing is gone
 #: through twice.
 _TAG = re.compile(
-    rb"<!(?=--).*?-->|<!\[CDATA\[.*?\]\]>|<\?.*?\?>|(?P<stop><[!?])|</[^>]*+>?"
+    rb"<!--.*?-->|<!\[CDATA\[.*?\]\]>|<\?.*?\?>|(?P<stop><[!?])|</[^>]*+>?"
     rb"|<(?P<tag>(?:[^\"'>]++|\"[^\"]*+\"|'[^']*+')*+)",
     re.DOTALL,
 )
-#: One `name = "value"`.
-_ATTRIBUTE = re.compile(rb"[^\s=/]++(?:\s*+=\s*+(?:\"[^\"]*+\"|'[^']*+'))?+")
 _DECLARED = re.compile(rb"(?:\xef\xbb\xbf)?<\?xml\s[^>]*?encoding\s*=\s*[\"']([A-Za-z0-9._:-]+)[\"']")
 #: Encodings whose bytes below 128 are ASCII wherever markup is looked for.
 _ASCII_BASED = re.compile(
@@ -147,39 +146,28 @@ _ASCII_BASED = re.compile(
 )
 
 
-def count_xml(data: bytes, max_elements: int, max_attributes: int, over: Callable[[str, int], None]) -> None:
+def count_xml(data: bytes, max_elements: int, over: Callable[[int], None]) -> None:
     """Refuse a part that would parse into too much, BEFORE it is parsed:
-    ``over("maxElements", count)`` and ``over("maxAttributes", count)`` are
-    called when a count passes its limit, and raise. Every ordinary part is
-    settled by counting `<`, which no element goes without; only a part with
-    more of them than elements allowed is looked at tag by tag. Mirrors PHP
-    `PartXml::count`."""
-    # An attribute takes five characters at least, and a `<` inside one is no
-    # XML, so an element with too many is a long run without a `<`.
-    longest = 5 * max_attributes
+    ``over(count)`` is called when its elements pass the limit, and raises.
+    Every ordinary part is settled by counting `<`, which no element goes
+    without; only a part with more of them than elements allowed is looked at
+    tag by tag. Mirrors PHP `PartXml::count`."""
     for text in _countable(data):
         starts = text.count(b"<") - text.count(b"</")
-        if longest >= len(text) or re.search(rb"<[^!?/<][^<]{%d}" % longest, text) is None:
-            if starts <= max_elements:
-                continue
-            # Without a comment or CDATA to hold a `<`, that count is of elements.
-            if b"<!" not in text and starts - text.count(b"<?") > max_elements:
-                over("maxElements", max_elements + 1)
+        if starts <= max_elements:
+            continue
+        # Without a comment or CDATA to hold a `<`, that count is of elements.
+        if b"<!" not in text and starts - text.count(b"<?") > max_elements:
+            over(max_elements + 1)
         elements = 0
         for match in _TAG.finditer(text):
             if match.group("stop") is not None:
                 break
-            tag = match.group("tag")
-            if tag is None:
+            if match.group("tag") is None:
                 continue
             elements += 1
             if elements > max_elements:
-                over("maxElements", elements)
-            if len(tag) >= longest:
-                name = re.match(rb"[^ \t\r\n]*", tag)
-                attributes = sum(1 for a in _ATTRIBUTE.finditer(tag, name.end() if name else 0) if a.group()[-1:] in (b'"', b"'"))
-                if attributes > max_attributes:
-                    over("maxAttributes", attributes)
+                over(elements)
 
 
 def _countable(data: bytes) -> list[bytes]:

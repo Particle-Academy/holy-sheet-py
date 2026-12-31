@@ -20,6 +20,9 @@ repeat across a whole sheet.
 - ``maxSheets``: the sheets the read is asked for.
 - ``maxElements``: per part, its XML elements, used or not: each becomes a node.
 - ``maxAttributes``: per XML element.
+- ``maxNamespaceLookups``: the whole file, the namespace declarations in scope
+  added up over its XML elements and attributes (`archive.tag_limit`). A part
+  read again counts again.
 
 Each check runs before the thing it bounds is built. Configured like the
 archive limits: positive ints keyed by name; an unknown key or anything else
@@ -33,12 +36,13 @@ from typing import Any
 
 from ..archive.source_archive import DEFAULT_LIMITS as DEFAULT_ARCHIVE_LIMITS
 from ..archive.source_archive import resolve_limits
+from ..archive.tag_limit import check as check_tags
 from ..exceptions import ArchiveRefused, ReadLimitExceeded
 from ..workbook.cell_address import CellAddress
 from .ods.ns import php_trim
 from .xml import attr_local, count_xml, stream_xml
 
-#: Mirrors PHP `ReadLimits::DEFAULTS`, where the reason for each is. Four of them
+#: Mirrors PHP `ReadLimits::DEFAULTS`, where the reason for each is. Five of them
 #: grow with an archive limit the app raised: see `ReadLimits.from_options`.
 DEFAULT_READ_LIMITS: dict[str, int] = {
     "maxRows": 1048576,
@@ -53,6 +57,7 @@ DEFAULT_READ_LIMITS: dict[str, int] = {
     "maxSheets": 10000,
     "maxElements": 8388608,
     "maxAttributes": 256,
+    "maxNamespaceLookups": 268435456,
 }
 
 #: The most ``maxCells`` grows to by itself. An app can still set more.
@@ -95,7 +100,9 @@ class ReadLimits:
         self._text_bytes = 0
         self._merges = 0
         self._reused_bytes = 0
-        self._parts_read: set[str] = set()
+        self._namespace_lookups = 0
+        #: The namespace lookups of each part read so far, by name.
+        self._parts_read: dict[str, int] = {}
         self._letters: dict[str, int] = {}
 
     @classmethod
@@ -107,11 +114,12 @@ class ReadLimits:
         Every key is checked before anything is opened. Mirrors PHP
         `ReadLimits::from`.
 
-        A limit that is not given has its default, and four defaults are at
+        A limit that is not given has its default, and five defaults are at
         least a share of an archive limit: ``maxCells`` one for 50 bytes of
         ``maxExpandedBytes`` (to 20,000,000), ``maxRepeatedTextBytes`` all of it,
-        ``maxElements`` one for 8 bytes of ``maxPartBytes``. No ordinary file is
-        that dense, so these stop a crafted one without asking an app that raised
+        ``maxElements`` one for 8 bytes of ``maxPartBytes``,
+        ``maxNamespaceLookups`` 4 for each byte of ``maxPartBytes`` or 1 for each
+        of ``maxExpandedBytes``, whichever is more. No ordinary file is that dense, so these stop a crafted one without asking an app that raised
         the byte limits for more. ``maxColumnDefinitions`` is at least
         ``maxColumns``."""
         limits = {} if limits is None else limits
@@ -134,6 +142,7 @@ class ReadLimits:
             "maxRepeatedTextBytes": sizes["maxExpandedBytes"],
             "maxElements": sizes["maxPartBytes"] // 8,
             "maxColumnDefinitions": resolved["maxColumns"],
+            "maxNamespaceLookups": max(4 * sizes["maxPartBytes"], sizes["maxExpandedBytes"]),
         }
         for key, value in least.items():
             if key not in read:
@@ -175,25 +184,27 @@ class ReadLimits:
         or more attributes on one element, than the limits allow: every element
         of a part becomes a node, used or not. A part read a second time (many
         sheets may name one part) costs its bytes again, and those count against
-        ``maxExpandedBytes`` as the first reading's did. True when it was read
-        before. Mirrors PHP `ReadLimits::part`."""
+        ``maxExpandedBytes`` as the first reading's did, and its namespace lookups
+        count again. True when it was read before. Mirrors PHP `ReadLimits::part`."""
         if name in self._parts_read:
             self._reused_bytes += max(len(data), _LEAST_REUSED_BYTES)
             if self._reused_bytes > self.archive["maxExpandedBytes"]:
                 raise ArchiveRefused("archive_limit", "maxExpandedBytes", self.archive["maxExpandedBytes"], self._reused_bytes)
+            self._namespace_lookups += self._parts_read[name]
+            _check("maxNamespaceLookups", self._limits["maxNamespaceLookups"], self._namespace_lookups)
             return True
-        self._parts_read.add(name)
+        before = self._namespace_lookups
         self.elements(data)
+        self._parts_read[name] = self._namespace_lookups - before
         return False
 
     def elements(self, data: bytes) -> None:
-        """The elements of one part and the attributes of each, against the limits, before it is parsed."""
-        count_xml(
-            data,
-            self._limits["maxElements"],
-            self._limits["maxAttributes"],
-            lambda limit, count: _check(limit, self._limits[limit], count),
+        """The elements of one part, the attributes of each and the namespace
+        lookups of the file with it, against the limits, before it is parsed."""
+        self._namespace_lookups = check_tags(
+            data, self._limits["maxAttributes"], self._limits["maxNamespaceLookups"], self._namespace_lookups
         )
+        count_xml(data, self._limits["maxElements"], lambda count: _check("maxElements", self._limits["maxElements"], count))
 
     def sheet(self, rows: int, columns: int, cells: int) -> None:
         """One sheet's extent and cell count, checked in order: rows, columns, cells."""
