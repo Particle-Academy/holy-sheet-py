@@ -78,7 +78,7 @@ class OdsReader:
     def read_workbook(self, data: bytes | SourceArchive, only: str | None = None, limits: ReadLimits | None = None) -> Workbook:
         """`only` reads just the table of that name; an unknown name raises
         SheetNotFoundException listing every table."""
-        counted = self._limits = limits if limits is not None else ReadLimits.from_options()
+        counted = self._limits = (limits if limits is not None else ReadLimits.from_options()).for_ods()
         # An archive the sniffer already opened is read as is, not inflated twice.
         archive = data if isinstance(data, SourceArchive) else open_for_reading(data, None, self._limits.archive)
         kind = source_kind(archive, counted)
@@ -88,6 +88,7 @@ class OdsReader:
             data = parts[name]
             if data is not None:
                 counted.part(name, data, mixed)
+                counted.ods_part(name, data)
             return data
 
         with archive:

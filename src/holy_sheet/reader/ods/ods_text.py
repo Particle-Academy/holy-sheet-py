@@ -27,7 +27,7 @@ if TYPE_CHECKING:
 #: Elements whose text is not part of the paragraph (a note, a comment).
 _SKIPPED = frozenset({"annotation", "note"})
 _DIGITS = re.compile(r"[0-9]+", re.ASCII)
-_WHITESPACE = frozenset(" \t\n\r")
+_WHITESPACE = re.compile(r"[ \t\n\r]+")
 #: The most one count is read as: past every limit, and still an exact number.
 _MANY = 10**15
 
@@ -88,11 +88,12 @@ def _walk(node: Element, state: _State) -> None:
 
 
 def _append(state: _State, chars: str) -> None:
-    for ch in chars:
-        if ch in _WHITESPACE:
-            if not state.ignore_space:
-                state.out.append(" ")
-                state.ignore_space = True
+    # Keep both the normalisation scratch space and the retained list bounded.
+    for at in range(0, len(chars), 65536):
+        chunk = _WHITESPACE.sub(" ", chars[at:at + 65536])
+        if state.ignore_space and chunk.startswith(" "):
+            chunk = chunk[1:]
+        if not chunk:
             continue
-        state.out.append(ch)
-        state.ignore_space = False
+        state.out.append(chunk)
+        state.ignore_space = chunk.endswith(" ")

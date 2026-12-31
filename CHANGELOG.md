@@ -12,7 +12,13 @@ what moved.
 
 ## [Unreleased]
 
+### Security
+
+- ODS reads now refuse more than 2,500,000 XML elements or 4,000,000 XML attributes across parsed parts before building trees, including template classification. **Consumer action:** trusted files above these defaults need explicit `limits.maxOdsElements` / `limits.maxOdsAttributes` overrides. XLSX defaults and the existing repeat limits are unchanged.
+
 ### Fixed
+
+- Reading long ODS text retains bounded chunks instead of one allocation per character; text, whitespace and mixed-content order are unchanged. **Consumer action:** none.
 
 - Large XLSX worksheet reads use less memory by discarding completed XML
   fragments and compacting internal cell records. Returned cell dictionaries

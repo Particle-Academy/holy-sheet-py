@@ -304,7 +304,10 @@ hint, and `IFERROR` is not in it (guard with `IF` instead).
   `maxEntries`, `maxPartBytes`, `maxExpandedBytes`, `maxCompressionRatio`, `maxRows`,
   `maxColumns`, `maxCells`, `maxSharedStrings`, `maxDataValidations`, `maxRepeatedCells`,
   `maxRepeatedTextBytes`, `maxMergedRegions`, `maxColumnDefinitions`, `maxSheets`, `maxStyles`,
-  `maxStructureElements`, `maxElements`, `maxAttributes`, `maxNamespaceLookups`. A refusal (`ReadLimitExceeded`, or
+  `maxStructureElements`, `maxElements`, `maxAttributes`, `maxNamespaceLookups`,
+  `maxOdsElements` (2,500,000) and `maxOdsAttributes` (4,000,000). The ODS-only
+  counts span unique parsed parts, before trees are built; trusted larger ODS
+  files need explicit overrides, while XLSX defaults are unchanged. A refusal (`ReadLimitExceeded`, or
   `ArchiveRefused` with reason `archive_limit`) names the limit, its maximum and what
   the file needs, e.g. `maxPartBytes is 67,108,864; this file needs at least 275,497,997`.
   Report that to the person; do not raise a limit on your own, it is the host's setting.

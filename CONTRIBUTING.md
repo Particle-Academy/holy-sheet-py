@@ -80,6 +80,9 @@ it back is by name only. Unlike PHP the writer has no hidden-sheet branch: this
 port has no sheet `state`. The shared cases are
 `holy-sheet/tests/fixtures/active-sheet/cases.json`.
 
+
+The ODS reader enables an aggregate `OdsBudget` before template classification. It counts elements and attributes in each unique parsed part before any tree; malformed markup is scanned conservatively in linear steps. Its fixed `maxOdsElements` and `maxOdsAttributes` defaults are separate from XLSX and do not grow with archive byte limits. Keep the three counters and `reader-ods-shapes.json` in step.
+
 ## Byte parity with PHP is the definition of done
 
 `tests/test_parity_php.py` runs the PHP writer as a subprocess and asserts this

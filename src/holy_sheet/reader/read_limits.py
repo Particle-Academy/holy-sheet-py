@@ -47,6 +47,7 @@ from typing import Any
 from ..archive.source_archive import DEFAULT_LIMITS as DEFAULT_ARCHIVE_LIMITS
 from ..archive.source_archive import resolve_limits
 from ..archive.tag_limit import check as check_tags
+from ..archive.ods_budget import OdsBudget
 from ..exceptions import ArchiveRefused, ReadLimitExceeded
 from ..workbook.cell_address import CellAddress
 from .ods.ns import php_trim
@@ -69,6 +70,8 @@ DEFAULT_READ_LIMITS: dict[str, int] = {
     "maxStyles": 50000,
     "maxStructureElements": 500000,
     "maxElements": 8388608,
+    "maxOdsElements": 2500000,
+    "maxOdsAttributes": 4000000,
     "maxAttributes": 256,
     "maxNamespaceLookups": 268435456,
 }
@@ -197,6 +200,7 @@ class ReadLimits:
         self._namespace_lookups = 0
         #: The namespace lookups of each part read so far, by name.
         self._parts_read: dict[str, int] = {}
+        self._ods: OdsBudget | None = None
 
     @classmethod
     def from_options(cls, limits: Any = None) -> "ReadLimits":
@@ -241,6 +245,16 @@ class ReadLimits:
             if key not in read:
                 resolved[key] = max(resolved[key], value)
         return cls(resolved, sizes)
+
+    def for_ods(self) -> ReadLimits:
+        """Enable the ODS-only budget before template classification."""
+        if self._ods is None:
+            self._ods = OdsBudget(self._limits)
+        return self
+
+    def ods_part(self, name: str, xml: bytes | None) -> None:
+        if self._ods is not None and xml is not None:
+            self._ods.check(xml, name)
 
     def max(self, limit: str) -> int:
         return self._limits[limit] if limit in self._limits else self.archive[limit]

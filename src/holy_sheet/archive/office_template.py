@@ -231,6 +231,8 @@ def _odf_kind(archive: PackageView, mimetype: str, limits: "ReadLimits") -> str:
     limits.elements(archive.read("content.xml") or b"")
     limits.declaration(archive.read("META-INF/manifest.xml") or b"")
     limits.styles_part("content.xml", archive.read("content.xml"))
+    limits.ods_part("content.xml", archive.read("content.xml"))
+    limits.ods_part("META-INF/manifest.xml", archive.read("META-INF/manifest.xml"))
     content = parse_xml_or_none(archive.read("content.xml"))
     body = _first_by_local_name(content, "body") if content is not None else None
     first = next(iter(body), None) if body is not None else None

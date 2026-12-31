@@ -194,8 +194,13 @@ What a small file can multiply has limits of its own:
 | `maxStyles` | 50,000 | the whole workbook, every entry of its style lists. `.xlsx`: cell formats, cell style formats, named styles, fonts, fills, borders, number formats and differential formats, added up. `.ods`: the common and automatic styles. Raise it for a workbook you trust that has collected copies of its styles over the years |
 | `maxStructureElements` | 500,000 | the whole workbook, every XML element that is not a cell, a string or a style: defined names, relationships, comments and their authors, hyperlinks, data validations, conditional formats, drawings, charts, rows without a cell, and elements the reader does not know, wherever they are. A part used twice counts twice. Raise it for a workbook you trust with very many comments or chart points |
 | `maxElements` | 8,388,608, or 1 for 8 bytes of `maxPartBytes` if that is more | per part: XML elements, used or not |
+| `maxOdsElements` | 2,500,000 | all unique parsed ODS parts together, before any XML tree, including empty cells, text paragraphs, styles and metadata; ODS templates are checked before classification too |
+| `maxOdsAttributes` | 4,000,000 | all attributes in those ODS parts together, including namespace declarations; the per-element `maxAttributes` still applies |
 | `maxAttributes` | 256 | per XML element, namespace declarations included |
 | `maxNamespaceLookups` | 268,435,456, or 4 for each byte of `maxPartBytes`, or 1 for each byte of `maxExpandedBytes`, whichever is most | the whole file: for each XML element and attribute, the namespace declarations in scope there. An ordinary file needs up to about 2 for each byte of its XML |
+
+The two ODS budgets are independent of XLSX and do not grow automatically when archive byte limits are raised. A parsed part counts once per read, even when template classification reads it first. Empty stored cells count too; an untyped text cell normally adds a paragraph element. Other limits (bytes, styles, rows, columns, cells and repeats) still apply, so these counts are not a promise that every workbook of that size fits. For a trusted large ODS, set `maxOdsElements` and `maxOdsAttributes` explicitly through `limits`; untrusted reads should also run with the host's own process memory and time budgets.
+
 
 `maxCells` is 1 for 50 bytes of `maxExpandedBytes` when you raise that and the
 result is more than the default, to 20,000,000.
