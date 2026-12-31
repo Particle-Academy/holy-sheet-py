@@ -12,9 +12,14 @@ what moved.
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-31
+
 ### Security
 
-- ODS reads now refuse more than 2,500,000 XML elements or 4,000,000 XML attributes across parsed parts before building trees, including template classification. **Consumer action:** trusted files above these defaults need explicit `limits.maxOdsElements` / `limits.maxOdsAttributes` overrides. XLSX defaults and the existing repeat limits are unchanged.
+- **BREAKING (in a minor): an OpenDocument spreadsheet (`.ods`) may hold at most 2,500,000 elements and
+  4,000,000 attributes.** The reader had no total for either, so a small `.ods` file from a stranger could
+  use up the server's memory. Now both are counted over the whole file before anything is built, and a file
+  over a limit is refused with `ReadLimitExceeded`. Upgrade if you read files from other people. **Consumer action:** trusted files above these defaults need explicit `limits.maxOdsElements` / `limits.maxOdsAttributes` overrides. XLSX defaults and the existing repeat limits are unchanged.
 
 ### Fixed
 
