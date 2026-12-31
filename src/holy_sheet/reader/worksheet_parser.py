@@ -16,7 +16,7 @@ from ..workbook.sheet import Sheet
 from .data_validations_parser import parse_data_validations
 from .read_limits import ReadLimits, text_bytes
 from .shared_strings_parser import render_si
-from .xml import attr, find, find_all, parse_xml_or_none, text_of
+from .xml import attr, find, find_all, parse_xml_or_none, parse_worksheet_or_none, text_of
 
 _INTEGER_TEXT = re.compile(r"^-?\d+$")
 
@@ -41,13 +41,27 @@ class WorksheetParser:
         # checked on the parsed part would come after the memory was spent.
         if limits is not None:
             limits.worksheet_part(worksheet_xml, again)
-        root = parse_xml_or_none(worksheet_xml)
+        large = worksheet_xml is not None and len(worksheet_xml) > 16 * 1024 * 1024
+        streamed_cells: dict[str, Cell] = {}
+        if large:
+            sizes: dict[int, int] = {}
+            comment_index = comments or {}
+            strings = shared_strings or []
+
+            def collect(element: Element) -> None:
+                cell = _parse_cell(element, styles_index, comment_index, strings, limits, sizes)
+                if cell is not None:
+                    streamed_cells[cell.address] = cell
+
+            root = parse_worksheet_or_none(worksheet_xml, collect)
+        else:
+            root = parse_xml_or_none(worksheet_xml)
         if root is None:
             return Sheet(name=name)
 
         return Sheet(
             name=name,
-            cells=_parse_cells(root, styles_index, comments or {}, shared_strings or [], limits),
+            cells=streamed_cells if large else _parse_cells(root, styles_index, comments or {}, shared_strings or [], limits),
             merged_regions=_parse_merges(root),
             column_widths=_parse_column_widths(root),
             **_parse_frozen(root),
@@ -144,54 +158,67 @@ def _parse_cells(
 
     for row in find_all(sheet_data, "row"):
         for c in find_all(row, "c"):
-            address = attr(c, "r") or ""
-            if address == "":
-                continue
-
-            cell_type = attr(c, "t") or "n"
-            style_attr = attr(c, "s")
-            style_idx = int(style_attr) if style_attr is not None else 0
-            fmt = styles_index[style_idx] if style_idx < len(styles_index) else None
-
-            formula_el = find(c, "f")
-            value_el = find(c, "v")
-            formula: str | None = None
-            cached_value: Any = None
-            value: Any = None
-
-            if formula_el is not None:
-                formula = text_of(formula_el)
-                cached_value = (
-                    _coerce_value(text_of(value_el), cell_type)
-                    if value_el is not None
-                    else None
-                )
-            elif cell_type == "inlineStr":
-                # A rich inline string holds runs, not one <t>; it read as None
-                # until the runs were joined as a shared string's are (PHP 2.11.5).
-                inline = find(c, "is")
-                if inline is not None and (find(inline, "t") is not None or find(inline, "r") is not None):
-                    value = render_si(inline)
-            elif cell_type == "s" and value_el is not None:
-                idx = int(text_of(value_el) or 0)
-                value = shared_strings[idx] if 0 <= idx < len(shared_strings) else ""
-                # Text the file has once and every one of these cells has again.
-                if value != "" and limits is not None:
-                    if idx not in sizes:
-                        sizes[idx] = text_bytes(value)
-                    limits.repeated_text(sizes[idx])
-            elif value_el is not None:
-                value = _coerce_value(text_of(value_el), cell_type)
-
-            cells[address] = Cell(
-                address=address,
-                value=value,
-                formula=formula,
-                format=fmt,
-                comment=comments.get(address),
-                cached_value=cached_value,
-            )
+            cell = _parse_cell(c, styles_index, comments, shared_strings, limits, sizes)
+            if cell is not None:
+                cells[cell.address] = cell
     return cells
+
+
+def _parse_cell(
+    c: Element,
+    styles_index: list[CellFormat | None],
+    comments: dict[str, CellComment],
+    shared_strings: list[str],
+    limits: ReadLimits | None,
+    sizes: dict[int, int],
+) -> Cell | None:
+    address = attr(c, "r") or ""
+    if address == "":
+        return None
+
+    cell_type = attr(c, "t") or "n"
+    style_attr = attr(c, "s")
+    style_idx = int(style_attr) if style_attr is not None else 0
+    fmt = styles_index[style_idx] if style_idx < len(styles_index) else None
+
+    formula_el = find(c, "f")
+    value_el = find(c, "v")
+    formula: str | None = None
+    cached_value: Any = None
+    value: Any = None
+
+    if formula_el is not None:
+        formula = text_of(formula_el)
+        cached_value = (
+            _coerce_value(text_of(value_el), cell_type)
+            if value_el is not None
+            else None
+        )
+    elif cell_type == "inlineStr":
+        # A rich inline string holds runs, not one <t>; it read as None
+        # until the runs were joined as a shared string's are (PHP 2.11.5).
+        inline = find(c, "is")
+        if inline is not None and (find(inline, "t") is not None or find(inline, "r") is not None):
+            value = render_si(inline)
+    elif cell_type == "s" and value_el is not None:
+        idx = int(text_of(value_el) or 0)
+        value = shared_strings[idx] if 0 <= idx < len(shared_strings) else ""
+        # Text the file has once and every one of these cells has again.
+        if value != "" and limits is not None:
+            if idx not in sizes:
+                sizes[idx] = text_bytes(value)
+            limits.repeated_text(sizes[idx])
+    elif value_el is not None:
+        value = _coerce_value(text_of(value_el), cell_type)
+
+    return Cell(
+        address=address,
+        value=value,
+        formula=formula,
+        format=fmt,
+        comment=comments.get(address),
+        cached_value=cached_value,
+    )
 
 
 def _coerce_value(raw: str, cell_type: str) -> Any:

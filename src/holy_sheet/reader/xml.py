@@ -286,6 +286,88 @@ def attr_local(attrib: dict[str, str], name: str) -> str | None:
     return None
 
 
+class _WorksheetBuilder(_RefusingBuilder):
+    """Keep metadata and a bounded batch of cells, never a full row tree."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.stack: list[ElementTree.Element] = []
+        self.first_data: ElementTree.Element | None = None
+        self.cells: list[ElementTree.Element] = []
+
+    def start(self, tag: str, attrs: dict[str, str]) -> ElementTree.Element:
+        element = super().start(tag, attrs)
+        self.stack.append(element)
+        if len(self.stack) == 2 and local_name(tag) == 'sheetData' and self.first_data is None:
+            self.first_data = element
+        return element
+
+    def end(self, tag: str) -> ElementTree.Element:
+        element = super().end(tag)
+        self.stack.pop()
+        if len(self.stack) == 3 and self.stack[1] is self.first_data and local_name(self.stack[2].tag) == 'row' and local_name(tag) == 'c':
+            self.cells.append(element)
+            # The closing element is the last child. Deleting that slot avoids
+            # searching earlier custom-height rows or cells repeatedly.
+            del self.stack[-1][-1]
+        elif len(self.stack) == 2 and self.stack[1] is self.first_data and local_name(tag) == 'row':
+            if attr(element, 'ht') is None:
+                del self.stack[-1][-1]
+                element.clear()
+            else:
+                element[:] = []
+                element.text = None
+        return element
+
+
+def parse_worksheet_or_none(data: bytes | str | None, cell: Callable[[ElementTree.Element], None]) -> ElementTree.Element | None:
+    """Validate first, then return metadata while consuming bounded cell batches.
+
+    Conversion runs outside the parser's exception handlers: a cell conversion
+    or read-limit error must propagate just as it does after a small tree read.
+    """
+    if data is None:
+        return None
+    raw = data.encode('utf-8') if isinstance(data, str) else data
+
+    def check_depth(depth: int, *_: Any) -> None:
+        if depth >= _MAX_DEPTH:
+            raise XmlError(f'[holy-sheet] malformed XML: more than {_MAX_DEPTH} elements inside each other')
+
+    if not stream_xml(raw, check_depth):
+        return None
+    target = _WorksheetBuilder()
+    parser = ElementTree.XMLParser(target=target)
+
+    def consume() -> None:
+        for element in target.cells:
+            cell(element)
+            element.clear()
+        target.cells.clear()
+
+    view = memoryview(raw)
+    for at in range(0, len(view), 1 << 16):
+        try:
+            parser.feed(view[at:at + (1 << 16)])
+        except _DoctypeMet:
+            from ..exceptions import UnsupportedFormatException
+
+            raise UnsupportedFormatException.refused_part() from None
+        except (ElementTree.ParseError, ValueError, LookupError):
+            return None
+        consume()
+    try:
+        root = parser.close()
+    except _DoctypeMet:
+        from ..exceptions import UnsupportedFormatException
+
+        raise UnsupportedFormatException.refused_part() from None
+    except (ElementTree.ParseError, ValueError, LookupError):
+        return None
+    consume()
+    return root
+
+
 def is_refused(data: bytes) -> bool:
     """Whether a part is refused, as opposed to merely malformed or fine."""
     try:
