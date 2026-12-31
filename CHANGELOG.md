@@ -12,6 +12,8 @@ what moved.
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-31
+
 ### Security
 
 - **BREAKING (in a minor): a workbook may define at most 50,000 styles.** The reader
