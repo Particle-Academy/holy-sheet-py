@@ -21,7 +21,7 @@ from ..helpers.php import entries, is_array, is_list, is_numeric_string, numeric
 from ..workbook.cell_address import CellAddress
 from ..workbook.cell_format import BORDER_STYLES
 from ..workbook.chart_range import ChartRange
-from . import column_widths, data_validations
+from . import column_widths, data_validations, merged_regions
 from .normalizer import CHART_TYPES
 from .repairer import Repairer
 
@@ -334,6 +334,10 @@ class Validator:
 
         if _has(sheet, "charts"):
             errors.extend(_validate_charts(sheet["charts"], path, php_to_string(_get(sheet, "name"))))
+
+        if isinstance(sheet, dict) and "mergedRegions" in sheet:
+            for sub, expected, got, value, hint in merged_regions.problems(sheet["mergedRegions"]):
+                errors.append(_error(f"{path}.mergedRegions{sub}", expected, got, value, hint))
 
         if isinstance(sheet, dict) and "dataValidations" in sheet:
             rules = sheet["dataValidations"]

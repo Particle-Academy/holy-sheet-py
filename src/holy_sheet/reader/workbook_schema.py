@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from ..schema import data_validations
+from ..schema import data_validations, merged_regions
 from ..workbook.cell import Cell
 from ..workbook.cell_address import CellAddress
 from ..workbook.cell_comment import CellComment
@@ -48,8 +48,10 @@ def _sheet_to_schema(sheet: Sheet, date1904: bool = False) -> dict[str, Any]:
         cells[address] = cell_schema
 
     out: dict[str, Any] = {"name": sheet.name, "cells": cells}
-    if sheet.merged_regions:
-        out["mergedRegions"] = [{"start": m.start, "end": m.end} for m in sheet.merged_regions]
+    # A file may carry malformed refs. Return only merges the schema can write.
+    merges = [m for m in sheet.merged_regions if merged_regions.is_address(m.start) and merged_regions.is_address(m.end)]
+    if merges:
+        out["mergedRegions"] = [{"start": m.start, "end": m.end} for m in merges]
     if sheet.column_widths:
         out["columnWidths"] = dict(sheet.column_widths)
     if sheet.frozen_rows > 0:
