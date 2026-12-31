@@ -12,6 +12,14 @@ what moved.
 
 ## [Unreleased]
 
+### Security
+
+- For user-supplied contents, set `source` to `bytes`; use `path` only for a
+  trusted local file. The reader now supports that explicit choice and refuses
+  a missing explicit path. Omitted options retain local guessing, while scheme
+  URLs are no longer selected as paths. Upgrade and make the source explicit at
+  upload boundaries; applications using trusted local paths can keep them.
+
 ### Fixed
 
 - `write()` now refuses malformed `mergedRegions` before writing instead of

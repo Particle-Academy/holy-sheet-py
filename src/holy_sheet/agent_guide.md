@@ -9,6 +9,16 @@
   document lab -- every rule here moved a measured score.
 -->
 
+## Inputs supplied by people
+
+The host chooses how an input is interpreted. For a method that accepts either
+contents or a pathname, always pass the option `{"source":"bytes"}` for user
+contents, including CSV text. Use `{"source":"path"}` only for a trusted local
+file; a missing file is an error. Leaving the option out retains local guessing
+for compatibility, except that `scheme://` addresses are never paths. Do not let
+the model or an uploaded value choose this option. Content-only APIs, including
+the Node CSV reader and Python's bytes readers, already avoid this guessing.
+
 ## How to use this guide
 
 It is written for an agent and works with any agent loop. Give it to the model

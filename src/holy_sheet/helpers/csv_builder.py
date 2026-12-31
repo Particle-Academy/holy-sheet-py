@@ -38,7 +38,9 @@ class CsvBuilder:
     def build(csv_or_path: str, options: dict[str, Any] | None = None) -> dict[str, Any]:
         options = options or {}
         # A byte order mark is no part of the first header.
-        content = _resolve_content(csv_or_path).removeprefix("\ufeff")
+        content = _resolve_content(csv_or_path, options).removeprefix("\ufeff")
+        options = dict(options)
+        options.pop("source", None)
 
         delimiter = options.get("delimiter", ",")
         enclosure = options.get("enclosure", '"')
@@ -98,7 +100,7 @@ def _number_of(field: str) -> tuple[int | float, int] | None:
     return (float(field) if places else int(field)), len(places)
 
 
-def _resolve_content(csv_or_path: str) -> str:
+def _resolve_content(csv_or_path: str, options: dict[str, Any] | None = None) -> str:
     """Path or content?
 
     Treated as a PATH only when all three hold: no newline anywhere, under 4096
@@ -106,7 +108,17 @@ def _resolve_content(csv_or_path: str) -> str:
     content. The three conditions together are what stop a one-line CSV like
     "a,b" from being probed as a filename on every call.
     """
-    looks_like_path = "\n" not in csv_or_path and len(csv_or_path) < 4096
+    options = options or {}
+    mode = options.get("source")
+    if "source" in options and mode not in ("bytes", "path"):
+        raise ValueError('source must be "bytes" or "path".')
+    if mode == "bytes":
+        return csv_or_path
+    if re.match(r"^[A-Za-z][A-Za-z0-9+.-]*://", csv_or_path) or "\0" in csv_or_path:
+        if mode == "path":
+            raise RuntimeError("The source path is not a readable local file.")
+        return csv_or_path
+    looks_like_path = mode == "path" or ("\n" not in csv_or_path and len(csv_or_path) < 4096)
     if looks_like_path:
         try:
             if os.path.isfile(csv_or_path) and os.access(csv_or_path, os.R_OK):
@@ -114,6 +126,8 @@ def _resolve_content(csv_or_path: str) -> str:
                     return handle.read()
         except OSError as error:  # pragma: no cover - filesystem-dependent
             raise RuntimeError(f"[holy-sheet] failed to read CSV at {csv_or_path}") from error
+    if mode == "path":
+        raise RuntimeError("The source path is not a readable local file.")
     return csv_or_path
 
 

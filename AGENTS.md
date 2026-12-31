@@ -1,5 +1,14 @@
 # Using fancy-holy-sheet — guide for agents
 
+## Reading user-supplied contents
+
+For uploaded contents, select `source: "bytes"` in the reader's options; for CSV,
+this means the text itself. A trusted local filename may use `source: "path"`;
+a missing file is an error. Without the option, local guessing remains for
+compatibility, but `scheme://` is never a pathname. The host must choose this
+option, not the upload or the model. Byte-only Python readers already take
+contents without guessing; this option applies to Python's `from_csv`.
+
 How an agent installs and uses this package in a consumer app. What the package
 is, is in [README.md](./README.md). Notes for working ON this repo's code are in
 [CONTRIBUTING.md](./CONTRIBUTING.md).
