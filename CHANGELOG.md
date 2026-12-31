@@ -12,6 +12,13 @@ what moved.
 
 ## [Unreleased]
 
+### Fixed
+
+- Large XLSX worksheet reads use less memory by discarding completed XML
+  fragments and compacting internal cell records. Returned cell dictionaries
+  remain independently editable, with the same limits and refusal messages.
+  **Consumer action:** none.
+
 ## [0.18.0] - 2026-12-31
 
 ### Security

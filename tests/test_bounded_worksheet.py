@@ -6,6 +6,7 @@ from typing import Any
 import pytest
 
 from holy_sheet.reader import worksheet_parser as reader
+from holy_sheet.reader import xml
 from holy_sheet.reader.read_limits import ReadLimits
 from holy_sheet.reader.workbook_schema import WorkbookSchema
 from holy_sheet.workbook.workbook import Workbook
@@ -92,3 +93,49 @@ def test_cell_conversion_errors_are_not_swallowed() -> None:
             reader.WorksheetParser.parse(worksheet('<sheetData><row><c r="A1" s="bad"><v>2</v></c></row></sheetData>', large), 'Data', [])
         messages.append(str(error.value))
     assert messages[0] == messages[1]
+
+
+def test_closed_cells_are_detached_while_their_row_is_still_open(monkeypatch: pytest.MonkeyPatch) -> None:
+    observed = []
+    original = xml._WorksheetBuilder.end
+
+    def checked(builder: Any, tag: str) -> Any:
+        element = original(builder, tag)
+        if xml.local_name(tag) == 'c' and len(builder.stack) == 3:
+            observed.append(len(builder.stack[-1]))
+        return element
+
+    monkeypatch.setattr(xml._WorksheetBuilder, 'end', checked)
+    body = '<sheetData><row r="1" ht="24" customHeight="1">' + ''.join(
+        f'<c r="A{index}"><v>{index}</v></c>' for index in range(1, 4001)
+    ) + '</row></sheetData>'
+    values = []
+    root = xml.parse_worksheet_or_none(worksheet(body), lambda element: values.append(xml.text_of(xml.find(element, 'v'))))
+    assert root is not None
+    assert len(values) == len(observed) == 4000
+    assert max(observed) == 0
+    assert values[0] == '1' and values[-1] == '4000'
+
+
+def test_closed_plain_rows_are_discarded_but_height_metadata_stays(monkeypatch: pytest.MonkeyPatch) -> None:
+    retained = []
+    original = xml._WorksheetBuilder.end
+
+    def checked(builder: Any, tag: str) -> Any:
+        element = original(builder, tag)
+        if xml.local_name(tag) == 'row' and len(builder.stack) == 2:
+            retained.append(len(builder.first_data))
+        return element
+
+    monkeypatch.setattr(xml._WorksheetBuilder, 'end', checked)
+    body = '<sheetData><row r="1" ht="24" customHeight="1"><c r="A1"><v>1</v></c></row>' + ''.join(
+        f'<row r="{index}"><c r="A{index}"><v>{index}</v></c></row>' for index in range(2, 4001)
+    ) + '</sheetData>'
+    count = []
+    root = xml.parse_worksheet_or_none(worksheet(body), lambda element: count.append(element.attrib['r']))
+    assert root is not None
+    rows = xml.find(root, 'sheetData')
+    assert len(count) == 4000 and max(retained) == 1
+    assert rows is not None and len(rows) == 1
+    assert rows[0].attrib == {'r': '1', 'ht': '24', 'customHeight': '1'}
+    assert len(rows[0]) == 0
