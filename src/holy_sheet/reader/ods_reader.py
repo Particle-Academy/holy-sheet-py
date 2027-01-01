@@ -140,7 +140,7 @@ class OdsReader:
         )
 
     def _read_sheet(self, table: Element, styles: OdsStyles) -> Sheet:
-        columns: dict[int, str] = {}
+        columns: list[tuple[int, int, str]] = []
         hidden_columns: list[tuple[int, int]] = []
         _collect_columns(table, columns, [0], hidden_columns)
 
@@ -153,11 +153,11 @@ class OdsReader:
             merged_regions=state["merges"],
         )
         max_row, max_col = sheet.extent()
-        sheet.hidden_rows = _expand_ranges(state["hiddenRows"], 1, max_row)
-        sheet.hidden_columns = _expand_ranges(hidden_columns, 0, max_col)
+        sheet.hidden_rows = _expand_ranges(state["hiddenRows"], 1, max_row, self._limits)
+        sheet.hidden_columns = _expand_ranges(hidden_columns, 0, max_col, self._limits)
         return sheet
 
-    def _walk_rows(self, container: Element, styles: OdsStyles, columns: dict[int, str], state: dict[str, Any]) -> None:
+    def _walk_rows(self, container: Element, styles: OdsStyles, columns: list[tuple[int, int, str]], state: dict[str, Any]) -> None:
         for el in ns.children_in(container, ns.TABLE):
             if state["row"] >= MAX_ROWS:
                 return
@@ -167,7 +167,7 @@ class OdsReader:
             elif name in _ROW_CONTAINERS:
                 self._walk_rows(el, styles, columns, state)
 
-    def _read_row(self, row: Element, styles: OdsStyles, columns: dict[int, str], state: dict[str, Any]) -> None:
+    def _read_row(self, row: Element, styles: OdsStyles, columns: list[tuple[int, int, str]], state: dict[str, Any]) -> None:
         repeat = max(1, ns.php_int(ns.attr(row, ns.TABLE, "number-rows-repeated") or "1"))
         row_style = ns.attr(row, ns.TABLE, "default-cell-style-name") or ""
         if _is_hidden_visibility(row):
@@ -237,7 +237,7 @@ class OdsReader:
                 fmt = None
                 value = None
                 if read is not None:
-                    style_name = style if style != "" else (row_style if row_style != "" else columns.get(col, "Default"))
+                    style_name = style if style != "" else (row_style if row_style != "" else _column_style(columns, col) or "Default")
                     fmt = styles.cell_format(style_name, read.type, read.currency, read.date_has_time)
                     value = read.value
                     if read.seconds is not None:
@@ -268,11 +268,14 @@ class OdsReader:
             state["row"] += 1
 
 
-def _expand_ranges(ranges: list[tuple[int, int]], minimum: int, maximum: int) -> list[int]:
+def _expand_ranges(ranges: list[tuple[int, int]], minimum: int, maximum: int, limits: ReadLimits | None) -> list[int]:
     """Expand hidden repeats only through the occupied extent, like PHP."""
+    clamped = [(max(first, minimum), min(last, maximum)) for first, last in ranges]
+    if limits is not None:
+        limits.expanded_indexes(clamped)
     out: set[int] = set()
-    for first, last in ranges:
-        out.update(range(max(first, minimum), min(last, maximum) + 1))
+    for first, last in clamped:
+        out.update(range(first, last + 1))
     return sorted(out)
 
 
@@ -297,17 +300,15 @@ def _attr_or(element: Element, namespace: str, name: str, default: str) -> str:
     return default if value is None else value
 
 
-def _collect_columns(container: Element, columns: dict[int, str], cursor: list[int], hidden: list[tuple[int, int]]) -> None:
-    """Column default cell styles, one for each column up to the sheet's edge, so
-    a cell finds its own in one step however many column elements there are."""
+def _collect_columns(container: Element, columns: list[tuple[int, int, str]], cursor: list[int], hidden: list[tuple[int, int]]) -> None:
+    """Store column default styles as disjoint runs, without expanding padding."""
     for el in ns.children_in(container, ns.TABLE):
         name = ns.local(el)
         if name == "table-column":
             repeat = max(1, ns.php_int(_attr_or(el, ns.TABLE, "number-columns-repeated", "1")))
             style = ns.attr(el, ns.TABLE, "default-cell-style-name") or ""
             if style != "":
-                for column in range(cursor[0], min(cursor[0] + repeat, MAX_COLUMNS)):
-                    columns[column] = style
+                columns.append((cursor[0], min(cursor[0] + repeat, MAX_COLUMNS) - 1, style))
             if _is_hidden_visibility(el):
                 hidden.append((cursor[0], cursor[0] + repeat - 1))
             cursor[0] += repeat
@@ -315,6 +316,21 @@ def _collect_columns(container: Element, columns: dict[int, str], cursor: list[i
             _collect_columns(el, columns, cursor, hidden)
         if cursor[0] >= MAX_COLUMNS:
             return
+
+
+def _column_style(columns: list[tuple[int, int, str]], column: int) -> str | None:
+    """Find a column style without materializing its repeated range."""
+    low, high = 0, len(columns) - 1
+    while low <= high:
+        mid = (low + high) // 2
+        first, last, style = columns[mid]
+        if column < first:
+            high = mid - 1
+        elif column > last:
+            low = mid + 1
+        else:
+            return style
+    return None
 
 
 def _text_bytes(read: _ReadCell) -> int:

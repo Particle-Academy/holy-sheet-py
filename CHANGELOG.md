@@ -12,6 +12,13 @@ what moved.
 
 ## [Unreleased]
 
+### Security
+
+- A small crafted spreadsheet could use far more memory than its size. Reads
+  now enforce the configured budget for metadata as well as repeated cells.
+  **Consumer action:** upgrade if you read files from others. Raise a limit
+  only when the application deliberately needs a larger read budget.
+
 ### Fixed
 
 - Reading and saving a workbook no longer makes hidden or veryHidden sheets,

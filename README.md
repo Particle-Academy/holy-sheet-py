@@ -186,7 +186,7 @@ What a small file can multiply has limits of its own:
 
 | Limit | Default | Counts |
 |---|---|---|
-| `maxRepeatedCells` | 250,000 | the whole workbook, cells the file repeats instead of storing: ODS repeat counts, and a sheet part a second sheet names too. They count toward `maxCells` as well. Raise it for a LibreOffice sheet with one value or one row repeated over more cells than that |
+| `maxRepeatedCells` | 250,000 | the whole workbook, repeated cells and expanded metadata indexes (hidden rows/columns and materialized column widths), counting every use of a shared part. Only cell copies also count toward `maxCells`. Hidden padding outside the occupied extent is not expanded or charged. Raise explicitly for workbooks needing a larger budget |
 | `maxRepeatedTextBytes` | 268,435,456 (256 MiB), or `maxExpandedBytes` if you raise it past that | the whole workbook, UTF-8 bytes of text that cells share or repeat, once for each use: shared strings, repeated ODS text, ODS runs of spaces |
 | `maxMergedRegions` | 100,000 | the whole workbook, a repeated ODS span once for each repeat |
 | `maxColumnDefinitions` | 16,384, or `maxColumns` if you raise it past that | per sheet: `<col>` elements |

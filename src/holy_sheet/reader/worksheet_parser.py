@@ -60,19 +60,26 @@ class WorksheetParser:
         if root is None:
             return Sheet(name=name)
 
+        metadata_limits = limits if limits is not None else ReadLimits.from_options()
         sheet = Sheet(
             name=name,
             cells=streamed_cells if large else _parse_cells(root, styles_index, comments or {}, shared_strings or [], limits),
             merged_regions=_parse_merges(root),
-            column_widths=_parse_column_widths(root),
+            column_widths=_parse_column_widths(root, metadata_limits),
             **_parse_frozen(root),
             row_heights=_parse_row_heights(root),
             print_setup=_parse_print(root),
             data_validations=parse_data_validations(root, name, sheet_names or [name], defined_names or {}, date1904, limits),
         )
         max_row, max_col = sheet.extent()
-        sheet.hidden_rows = sorted({php_int(attr(row, "r") or "0") for row in find_all(find(root, "sheetData"), "row")
-                                    if attr(row, "hidden") in ("1", "true") and 0 < php_int(attr(row, "r") or "0") <= max_row})
+        hidden_rows = set()
+        for row in find_all(find(root, 'sheetData'), 'row'):
+            r = php_int(attr(row, 'r') or '0')
+            if attr(row, 'hidden') in ('1', 'true') and 0 < r <= max_row:
+                if r not in hidden_rows:
+                    metadata_limits.repeated_cells(1)
+                hidden_rows.add(r)
+        sheet.hidden_rows = sorted(hidden_rows)
         ranges = []
         for col in find_all(find(root, "cols"), "col"):
             if attr(col, "hidden") not in ("1", "true"):
@@ -82,6 +89,7 @@ class WorksheetParser:
             if first <= last:
                 ranges.append((first, last))
         next_column = 1
+        metadata_limits.expanded_indexes(ranges)
         for first, last in sorted(ranges):
             sheet.hidden_columns.extend(range(max(first, next_column) - 1, last))
             next_column = max(next_column, last + 1)
@@ -263,7 +271,7 @@ def _parse_merges(root: Element) -> list[MergedRegion]:
     return out
 
 
-def _parse_column_widths(root: Element) -> dict[int, float]:
+def _parse_column_widths(root: Element, limits: ReadLimits) -> dict[int, float]:
     given: list[tuple[int, int, float]] = []
     for col in find_all(find(root, "cols"), "col"):
         if attr(col, "customWidth") is None:
@@ -277,6 +285,8 @@ def _parse_column_widths(root: Element) -> dict[int, float]:
         px = php_round(excel_width * 7 + 5)
         if col_min <= col_max:
             given.append((col_min, col_max, px))
+
+    limits.expanded_indexes(given)
 
     # Definitions may cover the same columns, and the last one counts. Each
     # column is still written once: a first pass puts the columns in the order
