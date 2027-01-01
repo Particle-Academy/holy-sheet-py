@@ -146,6 +146,15 @@ def writable(array: Any) -> dict[Any, Any]:
     return {}
 
 
+def without(cell: dict[str, Any]) -> dict[str, Any]:
+    """A formula cell without its stored result."""
+    out = dict(cell)
+    out.pop("computedValue", None)
+    if out.get("value") is not None:
+        out["value"] = None
+    return out
+
+
 def php_int_cast(value: Any) -> int:
     """PHP 8.4 `(int) $value`."""
     if value is None:

@@ -83,6 +83,15 @@ class _LinterError(Exception):
         return cls(ERR_NAME, "syntax", detail)
 
 
+def formula_tokens(src: str) -> list[tuple[str, str]] | None:
+    """A formula's tokens, or None for one the linter cannot read. For
+    ``ops/_formula_inputs.py``."""
+    try:
+        return FormulaLinter._tokenize(src)
+    except _LinterError:
+        return None
+
+
 class FormulaLinter:
     def __init__(self) -> None:
         # Every sheet name, keyed by its lower-cased form. Excel matches sheet
@@ -171,7 +180,8 @@ class FormulaLinter:
     # Tokenizer                                                           #
     # ------------------------------------------------------------------ #
 
-    def _tokenize(self, src: str) -> list[tuple[str, str]]:
+    @staticmethod
+    def _tokenize(src: str) -> list[tuple[str, str]]:
         tokens: list[tuple[str, str]] = []
         i = 0
         length = len(src)

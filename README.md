@@ -320,6 +320,8 @@ old_again = holy_sheet.reduce(new, ops)  # equals `old`, key order aside
   `describe()` reads back from it, or a schema without `meta.created` and its
   written copy. `equivalent(a, b)` is that check on its own. Both schemas must
   be valid, because the check writes them.
+- **No old results:** an edit removes the stored result (`computedValue`) of every formula that reads the changed
+  cell, unless the ops bring the new one. The spreadsheet program calculates it when the file is opened.
 - **`reduce` is pure.** Nothing passed in is modified, the result shares no
   mutable structure with it, and an op naming a sheet that is not there is
   skipped rather than raised.

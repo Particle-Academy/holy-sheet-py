@@ -28,6 +28,11 @@ change to that cell, and a diff records it as one.
 A sheet is only known by its name, so `rename_sheet` and `remove_sheet` do
 change what names it: see `_sheet_references.py`.
 
+A formula's stored result goes when the ops changed something it depends on,
+unless they brought its new one: see `_stored_results.py`. That is decided once,
+after the whole list, because a diff may carry a result before the input it was
+computed from.
+
 ## `columnWidths` keys
 
 JSON object keys arrive as strings (`{"0": 120}`); PHP's `json_decode` makes
@@ -69,6 +74,7 @@ from ._php_array import (
     writable,
 )
 from ._sheet_references import retarget
+from ._stored_results import Dropped, StoredResults
 from .sheet_op_schema import SheetOpSchema
 
 #: Sheet keys the granular ops address. A sheet with any other key is authored form.
@@ -93,25 +99,48 @@ class SheetReducer:
         """Apply every op in order; returns a new schema."""
         _require_array(schema, "schema")
         _require_array(ops, "ops")
-        return copy.deepcopy(apply_all_shared(schema, values(ops)))
+        return copy.deepcopy(settled(schema, values(ops))[0])
 
     @staticmethod
     def apply(schema: Any, op: Any) -> Any:
         """Apply one op; returns a new schema."""
         _require_array(schema, "schema")
-        return copy.deepcopy(apply_shared(schema, op))
+        return copy.deepcopy(settled(schema, [op])[0])
 
 
-def apply_all_shared(schema: Any, ops: list[Any]) -> Any:
-    """`applyAll`, without the final copy. The result may share structure with
-    the inputs; never mutate it. For the diff, which replays ops many times."""
-    for op in ops:
-        schema = apply_shared(schema, op)
+def settled(schema: Any, ops: list[Any]) -> tuple[Any, list[Dropped]]:
+    """`applyAll`, and which stored results it dropped. The result may share
+    structure with the inputs; never mutate it."""
+    results = StoredResults(schema)
+    return results.settle(replay(schema, ops, results))
+
+
+def replay(schema: Any, ops: list[Any], results: StoredResults | None = None) -> Any:
+    """The ops alone, every stored result left as it is. Shares structure, as
+    :func:`settled` does. For the diff, which replays ops many times."""
+    i = 0
+    while i < len(ops):
+        end = i + 1
+
+        # Consecutive writes to one sheet share one copy of its cells. A copy for
+        # each write made a long diff quadratic.
+        if _writes_to(ops[i]) is not None:
+            while end < len(ops) and _writes_to(ops[end]) == _writes_to(ops[i]):
+                end += 1
+
+        schema = _step(schema, ops[i], results, ops[i:end])
+        i = end
     return schema
 
 
-def apply_shared(schema: Any, op: Any) -> Any:
-    """`apply`, without the final copy (see :func:`apply_all_shared`)."""
+def _writes_to(op: Any) -> str | None:
+    """The sheet a `set_cell` names, when it names one by a string."""
+    sheet = get(op, "sheet")
+    return sheet if _strict(get(op, "type"), "set_cell") and isinstance(sheet, str) else None
+
+
+def _step(schema: Any, op: Any, results: StoredResults | None, run: list[Any]) -> Any:
+    """`run` is `op` and the `set_cell`s on its sheet right after it."""
     _require_array(op, "op")
     op_type = get(op, "type")
 
@@ -122,7 +151,11 @@ def apply_shared(schema: Any, op: Any) -> Any:
 
     if _strict(op_type, "set_workbook"):
         data = get(op, "data")
-        return data if is_array(data) else schema
+        if not is_array(data):
+            return schema
+        if results is not None:
+            results.start(data)
+        return data
 
     if _strict(op_type, "set_meta"):
         out = writable(schema)
@@ -143,7 +176,10 @@ def apply_shared(schema: Any, op: Any) -> Any:
         index = php_integer(op["index"]) if has(op, "index") else len(sheets)
         if index is None:
             return schema
-        sheets.insert(max(0, min(len(sheets), index)), sheet)
+        index = max(0, min(len(sheets), index))
+        sheets.insert(index, sheet)
+        if results is not None:
+            results.added(index, sheet)
         out = writable(schema)
         out["sheets"] = sheets
         return out
@@ -155,9 +191,9 @@ def apply_shared(schema: Any, op: Any) -> Any:
     # Positions and counts are ints or digit strings (PHP 2.3.3). A present value
     # that is neither skips the op: `(int)` read junk as 0, which moved a sheet to
     # the front, inserted one there, or unfroze panes.
-    for field in _POSITION_FIELDS:
-        if has(op, field) and php_integer(op[field]) is None:
-            return schema
+    run = [op for op in run if all(not has(op, field) or php_integer(op[field]) is not None for field in _POSITION_FIELDS)]
+    if not run:
+        return schema
 
     case = op_type
 
@@ -165,8 +201,12 @@ def apply_shared(schema: Any, op: Any) -> Any:
         schema = retarget({**writable(schema), "sheets": sheets}, at, None)
         sheets = list(schema["sheets"])
         del sheets[at]
+        if results is not None:
+            results.removed(at)
     elif case == "rename_sheet":
         name = php_string_cast(get(op, "name", sheets[at]["name"]))
+        if results is not None:
+            sheets = results.renamed(sheets, at, name)
         schema = retarget({**writable(schema), "sheets": sheets}, at, name)
         sheets = list(schema["sheets"])
         sheets[at] = {**sheets[at], "name": name}
@@ -174,10 +214,14 @@ def apply_shared(schema: Any, op: Any) -> Any:
         moved = sheets.pop(at)
         to = max(0, min(len(sheets), _position(op, "toIndex", at)))
         sheets.insert(to, moved)
+        if results is not None:
+            results.moved(at, to)
     elif case == "replace_sheet":
         data = get(op, "data")
         if is_array(data):
             sheets[at] = data
+            if results is not None:
+                results.replaced(at, data)
     elif case == "set_merged_regions":
         sheets[at] = _set_or_unset_array(sheets[at], "mergedRegions", get(op, "mergedRegions", []))
     elif case == "set_column_widths":
@@ -185,23 +229,26 @@ def apply_shared(schema: Any, op: Any) -> Any:
     elif case == "set_frozen":
         sheets[at] = _set_or_unset_int(sheets[at], "frozenRows", _position(op, "rows", 0))
         sheets[at] = _set_or_unset_int(sheets[at], "frozenCols", _position(op, "cols", 0))
-    elif case == "set_cell":
-        sheets[at] = _set_cell(sheets[at], op)
-    elif case == "set_range":
-        sheets[at] = _set_range(sheets[at], op)
+    elif case in ("set_cell", "set_range"):
+        writes = run if case == "set_cell" else _range_writes(op)
+        sheets[at] = _set_cells(sheets[at], writes)
+        if results is not None:
+            results.wrote(at, writes)
     elif case == "clear_cell":
         sheets[at] = _clear_cell(sheets[at], op)
-    elif case == "insert_rows":
-        sheets[at] = _shift_rows(sheets[at], _position(op, "at", 0), max(0, _position(op, "count", 0)))
-    elif case == "delete_rows":
-        sheets[at] = _shift_rows(sheets[at], _position(op, "at", 0), -max(0, _position(op, "count", 0)))
-    elif case == "insert_columns":
-        sheets[at] = _shift_columns(sheets[at], _position(op, "at", 0), max(0, _position(op, "count", 0)))
-    elif case == "delete_columns":
-        sheets[at] = _shift_columns(sheets[at], _position(op, "at", 0), -max(0, _position(op, "count", 0)))
+    elif case in ("insert_rows", "delete_rows", "insert_columns", "delete_columns"):
+        start = _position(op, "at", 0)
+        count = max(0, _position(op, "count", 0))
+        delta = count if case.startswith("insert") else -count
+        shift = _shift_rows if case.endswith("rows") else _shift_columns
+        sheets[at] = shift(sheets[at], start, delta)
+        if results is not None:
+            results.shifted(at, lambda sheet: shift(sheet, start, delta))
     else:
         return schema
 
+    if results is not None:
+        results.touch()
     out = writable(schema)
     out["sheets"] = sheets
     return out
@@ -251,7 +298,22 @@ def _set_or_unset_int(sheet: Any, key: str, value: int) -> dict[Any, Any]:
     return out
 
 
-def _set_cell(sheet: Any, op: Any) -> Any:
+def _set_cells(sheet: Any, writes: list[Any]) -> Any:
+    """Each of `writes` is a `set_cell`."""
+    raw_cells = get(sheet, "cells")
+    cells = writable(raw_cells if is_array(raw_cells) else [])
+    wrote = False
+    for op in writes:
+        _require_array(op, "op")
+        wrote = _write_cell(cells, op) or wrote
+    if not wrote:
+        return sheet
+    out = writable(sheet)
+    out["cells"] = cells
+    return out
+
+
+def _write_cell(cells: dict[Any, Any], op: Any) -> bool:
     """fancy-sheets' `set_cell`, plus the parts of a cell it does not carry.
 
     - `value` is written; `formula` and `computedValue` are REPLACED -- absent
@@ -264,14 +326,14 @@ def _set_cell(sheet: Any, op: Any) -> Any:
 
     The address is trimmed (PHP `trim()`'s set) and upper-cased before it is
     validated and used as the key, as in PHP 2.3.2: `" a1 "` is A1.
+
+    `cells` is the caller's own copy. False when the op does nothing.
     """
     address = ascii_upper(php_trim(php_string_cast(get(op, "address", ""))))
 
     if parse_address(address) is None:
-        return sheet
+        return False
 
-    raw_cells = get(sheet, "cells")
-    cells = raw_cells if is_array(raw_cells) else []
     existing = get(cells, address)
     value = get(op, "value")
 
@@ -286,7 +348,7 @@ def _set_cell(sheet: Any, op: Any) -> Any:
         and not carries("format")
         and not carries("comment")
     ):
-        return sheet
+        return False
 
     # `value` is optional in a CellData ({"formula": "SUM(A1:A3)"} is a whole
     # cell), so an op without one writes a cell without one.
@@ -303,33 +365,29 @@ def _set_cell(sheet: Any, op: Any) -> Any:
         elif is_array(existing) and has(existing, key):
             cell[key] = existing[key]
 
-    out_cells = writable(cells)
     if not cell:
-        out_cells.pop(address, None)
+        cells.pop(address, None)
     else:
-        out_cells[address] = cell
-
-    out = writable(sheet)
-    out["cells"] = out_cells
-    return out
+        cells[address] = cell
+    return True
 
 
-def _set_range(sheet: Any, op: Any) -> Any:
+def _range_writes(op: Any) -> list[dict[str, Any]]:
     """fancy-sheets' `set_range`: values row-major from `start`, each written as a
     `set_cell` with no formula. `end` is accepted and, as there, not read."""
     start = parse_address(php_string_cast(get(op, "start", "")))
     rows = get(op, "values")
 
     if start is None or not is_array(rows):
-        return sheet
+        return []
 
     col0, row0 = start
 
-    for r, row in enumerate(values(rows)):
-        for c, value in enumerate(values(row) if is_array(row) else []):
-            sheet = _set_cell(sheet, {"address": CellAddress.letter(col0 + c) + str(row0 + r), "value": value})
-
-    return sheet
+    return [
+        {"address": CellAddress.letter(col0 + c) + str(row0 + r), "value": value}
+        for r, row in enumerate(values(rows))
+        for c, value in enumerate(values(row) if is_array(row) else [])
+    ]
 
 
 def _clear_cell(sheet: Any, op: Any) -> Any:

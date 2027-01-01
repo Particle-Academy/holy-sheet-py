@@ -327,6 +327,14 @@ Three traps specific to it, each pinned by `tests/test_ods_reader.py`:
 The ODS fixtures live in the PHP repo and are found beside its sources
 (`_oracle.ods_fixtures_dir`); missing fixtures are an error, not a skip.
 
+**Stored results are dropped once, after all the ops** (`ops/_stored_results.py`). It compares the
+workbook before with the one after and follows the changes through `_dependents.py`.
+What one formula reads comes from `_formula_inputs.py`: a function that is not in its table
+counts as reading whatever changed, so add a function there only when its result
+depends on nothing but its arguments. `diff` appends the results `reduce` would
+drop. The three packages must drop the same ones: the cases are in
+`formula-result-cases.json`, one file with one content in each repo, pinned by hash.
+
 **The ops (`ops/`) run on PHP arrays, not dicts.** `diff` must return PHP's op
 list, in PHP's order, for the same input (`tests/test_sheet_ops_parity_php.py`
 compares them through `scripts/php_ops.php`), and PHP's answer depends on array
@@ -356,7 +364,7 @@ semantics a dict does not have. `ops/_php_array.py` holds them, and nothing in
   4096 nested arrays), walking an explicit stack so the recursion limit does not
   decide; and a present position or count that `php_integer` refuses (anything
   but an int or a digit string, `None` and `True` included) skips the op.
-- **Internally the reducer shares structure** (`apply_shared`) and copies each
+- **Internally the reducer shares structure** (`settled`, `replay`) and copies each
   level it changes; the public entry points deep-copy once. Never mutate a value
   inside `ops/` in place.
 

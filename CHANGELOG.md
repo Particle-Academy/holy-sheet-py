@@ -12,6 +12,25 @@ what moved.
 
 ## [Unreleased]
 
+### Fixed
+
+- **`reduce` no longer leaves old numbers in formulas.** After an edit to a cell,
+  every formula that read it, directly or through other formulas, kept the result
+  from before the edit, and the written file held that old number. Now `reduce`
+  removes those results, and the spreadsheet program calculates them when the file
+  is opened. The same goes for a sheet that is renamed, removed, added or replaced,
+  and for rows and columns that are inserted or deleted. A formula whose inputs
+  can't be known from its text (`INDIRECT`, `OFFSET`, `NOW`, a table, another
+  workbook) loses its result on any change. Nothing is calculated here.
+  **Consumer action:** none. A formula without a stored result (`computedValue`) is
+  now possible after an edit, so code that reads one should expect it to be missing.
+- `diff` also lists the results that changed inputs would remove, so
+  `reduce(a, diff(a, b))` still equals `b`. A diff of a changed input can have one
+  more `set_cell` for each formula that depends on it. Stored diffs still apply; a
+  diff made by an earlier version leaves those results out.
+- A long list of edits to one sheet is applied much faster: the cells were copied
+  for every single edit.
+
 ## [0.19.0] - 2026-12-31
 
 ### Security

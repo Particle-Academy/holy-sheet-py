@@ -16,7 +16,7 @@ from __future__ import annotations
 import re
 from typing import Any, Callable
 
-from ._php_array import get, is_array, php_trim, writable
+from ._php_array import get, is_array, php_trim, without, writable
 
 #: A name a formula can hold without quotes. ASCII, as the formula linter reads it.
 _PLAIN = re.compile(r"[A-Za-z_][A-Za-z0-9_.]*")
@@ -123,11 +123,8 @@ class _References:
         formula = self._formula(before)
         if formula == before:
             return cell
-        out = _changed(cell, "formula", formula)
         # A rename leaves the result as it was. Without the sheet there is none.
-        if self._to is None:
-            out.pop("computedValue", None)
-        return out
+        return _changed(without(cell) if self._to is None else cell, "formula", formula)
 
     def _range_at(self, holder: Any, key: str) -> Any:
         value = get(holder, key)

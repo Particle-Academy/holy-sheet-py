@@ -24,6 +24,12 @@ subsequence over each row's, then each column's, contents), so inserting a row
 above a hundred others is one `insert_rows` plus the new row's cells, not a
 hundred rewritten cells. One changed cell is one `set_cell`.
 
+## Stored results
+
+`SheetReducer` drops the stored result of a formula whose inputs changed. Where
+`b` still has that result, the diff carries it, after everything else: a changed
+input is one `set_cell`, and one more for each such formula.
+
 Granular ops apply to sheets in CELL form -- the form `describe()` returns. A
 sheet authored as columns/rows/theme/totals, on either side, is replaced whole
 when it changes.
@@ -53,7 +59,7 @@ from ._php_array import (
     parse_address,
     values,
 )
-from .sheet_reducer import CELL_FORM_KEYS, apply_all_shared, apply_shared
+from .sheet_reducer import CELL_FORM_KEYS, replay, settled
 
 
 class SheetDiff:
@@ -73,8 +79,9 @@ class SheetDiff:
             return []
 
         ops = _granular(a, b)
+        ops += _result_ops(a, b, ops)
 
-        if SheetDiff.same(apply_all_shared(a, ops), b):
+        if SheetDiff.same(settled(a, ops)[0], b):
             return copy.deepcopy(ops)
 
         return [{"type": "set_workbook", "data": copy.deepcopy(b)}]
@@ -225,6 +232,34 @@ def _sheet_name(sheet: Any) -> str:
     return php_string_cast(get(sheet, "name", ""))
 
 
+def _result_ops(a: Any, b: Any, ops: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The stored results `b` keeps although `ops` change what they depend on.
+    `SheetReducer.apply_all()` drops those unless an op brings them."""
+    raw_sheets = get(b, "sheets")
+    sheets = values(raw_sheets) if is_array(raw_sheets) else []
+    dropped: dict[int, list[Any]] = {}
+
+    for index, address in settled(a, ops)[1]:
+        dropped.setdefault(index, []).append(address)
+
+    out: list[dict[str, Any]] = []
+    for index, addresses in sorted(dropped.items()):
+        sheet = sheets[index] if index < len(sheets) else None
+        name = php_string_cast(get(sheet, "name", ""))
+
+        # A cell of `rows` has no address an op could write to.
+        if None in addresses:
+            out.append({"type": "replace_sheet", "sheet": name, "data": sheet})
+            continue
+
+        for address in _row_major(addresses):
+            cell = get(get(sheet, "cells"), address)
+            if is_array(cell):
+                out.append(_set_cell_op(name, address, cell, cell))
+
+    return out
+
+
 def _granular(a: Any, b: Any) -> list[dict[str, Any]]:
     raw_a = get(a, "sheets")
     raw_b = get(b, "sheets")
@@ -281,14 +316,14 @@ def _granular(a: Any, b: Any) -> list[dict[str, Any]]:
             ops.append({"type": "add_sheet", "index": index, "sheet": sheets_b[index]})
 
     # Put the sheets in b's order.
-    state = apply_all_shared(a, ops)
+    state = replay(a, ops)
     for index, name in enumerate(names_b):
         raw_state = get(state, "sheets", [])
         current = {key: _sheet_name(sheet) for key, sheet in php_pairs(raw_state)}
         if current.get(index) != name:
             op = {"type": "move_sheet", "sheet": name, "toIndex": index}
             ops.append(op)
-            state = apply_shared(state, op)
+            state = replay(state, [op])
 
     state_sheets = dict(php_pairs(get(state, "sheets", [])))
     for index, target in enumerate(sheets_b):
@@ -318,7 +353,7 @@ def _sheet_ops(sheet: Any, target: Any) -> list[dict[str, Any]]:
     for axis in ("row", "col"):
         for op in _structural_ops(name, work, target, axis):
             ops.append(op)
-            work = _apply_to_sheet(work, op)
+            work = _apply_to_sheet(work, [op])
 
     raw_w = get(work, "cells")
     raw_t = get(target, "cells")
@@ -360,11 +395,7 @@ def _sheet_ops(sheet: Any, target: Any) -> list[dict[str, Any]]:
 
     # Verified per sheet, so one sheet the granular ops cannot reproduce is
     # replaced without costing the rest of the workbook its small diff.
-    result = sheet
-    for op in ops:
-        result = _apply_to_sheet(result, op)
-
-    return ops if SheetDiff.same(result, target) else replace
+    return ops if SheetDiff.same(_apply_to_sheet(sheet, ops), target) else replace
 
 
 def _set_cell_op(sheet: str, address: str, was: Any, cell: Any) -> dict[str, Any]:
@@ -441,8 +472,8 @@ def _lines(sheet: Any, axis: str) -> list[str]:
     return lines
 
 
-def _apply_to_sheet(sheet: Any, op: dict[str, Any]) -> Any:
-    return apply_shared({"sheets": [sheet]}, op)["sheets"][0]
+def _apply_to_sheet(sheet: Any, ops: list[dict[str, Any]]) -> Any:
+    return replay({"sheets": [sheet]}, ops)["sheets"][0]
 
 
 def _is_cell_form(sheet: Any) -> bool:
