@@ -7,12 +7,14 @@ repeat across a whole sheet.
 
 - ``maxRows``, ``maxColumns``: per sheet, the highest row and column it uses (a
   cell, or a `<row>` / `<col>` element). Default: Excel's own sheet limits.
-- ``maxCells``: the whole workbook, counted sheet by sheet.
+- ``maxCells``: the whole workbook: data cells and materialized XLSX column
+  widths and hidden-column indexes, counted before each list is built.
 - ``maxSharedStrings``: entries in xl/sharedStrings.xml.
 - ``maxDataValidations``: the whole workbook, every range a data validation covers.
 - ``maxRepeatedCells``: the whole workbook, the cells a file repeats instead of
   storing: ODS repeat counts, and a sheet part a second `<sheet>` names too.
-  Hidden row/column indexes and materialized column widths use this budget too.
+  ODS hidden repeats cost n-1 after clamping. Reused XLSX parts also charge
+  retained hidden-row and row-height copies; stored first uses are free.
 - ``maxRepeatedTextBytes``: the whole workbook, the bytes (UTF-8) of text cells
   share or repeat, once for every cell that has it: shared strings, the text of
   repeated ODS cells, and the spaces an ODS `text:s` stands for.
@@ -300,21 +302,30 @@ class ReadLimits:
         _check("maxMergedRegions", self._limits["maxMergedRegions"], self._merges)
 
     def repeated_cells(self, count: int) -> None:
-        """Cells about to be built that the file does not store one by one; `sheet()` counts them too."""
+        """Additional copies; data cells also pass through sheet(), row metadata does not."""
         self._repeated_cells += count
         _check("maxRepeatedCells", self._limits["maxRepeatedCells"], self._repeated_cells)
 
     def expanded_indexes(self, ranges: Iterable[tuple[int, int] | tuple[int, int, float]]) -> None:
-        """Count inclusive index ranges before materializing metadata, once per index."""
+        """Count materialized column records against maxCells, once per index in a list."""
         next_index = None
         for item in sorted(ranges, key=lambda r: (r[0], r[1])):
             first = item[0] if next_index is None else max(item[0], next_index)
             last = item[1]
             if first > last:
                 continue
-            left = self._limits['maxRepeatedCells'] - self._repeated_cells
-            self.repeated_cells(min(last - first, left) + 1)
+            left = self._limits['maxCells'] - self._cells
+            self._cells += min(last - first, left) + 1
+            _check('maxCells', self._limits['maxCells'], self._cells)
             next_index = last + 1
+
+    def repeated_indexes(self, ranges: Iterable[tuple[int, int]]) -> None:
+        """ODS ranges are disjoint: charge copies beyond the stored occurrence."""
+        for first, last in ranges:
+            if last <= first:
+                continue
+            left = self._limits['maxRepeatedCells'] - self._repeated_cells
+            self.repeated_cells(min(last - first, left + 1))
 
     def repeated_text(self, count: int) -> None:
         """Bytes of text (UTF-8) one more use of a shared or repeated text comes to, before it is made."""

@@ -67,7 +67,7 @@ class WorksheetParser:
             merged_regions=_parse_merges(root),
             column_widths=_parse_column_widths(root, metadata_limits),
             **_parse_frozen(root),
-            row_heights=_parse_row_heights(root),
+            row_heights=_parse_row_heights(root, metadata_limits, again),
             print_setup=_parse_print(root),
             data_validations=parse_data_validations(root, name, sheet_names or [name], defined_names or {}, date1904, limits),
         )
@@ -76,7 +76,7 @@ class WorksheetParser:
         for row in find_all(find(root, 'sheetData'), 'row'):
             r = php_int(attr(row, 'r') or '0')
             if attr(row, 'hidden') in ('1', 'true') and 0 < r <= max_row:
-                if r not in hidden_rows:
+                if again and r not in hidden_rows:
                     metadata_limits.repeated_cells(1)
                 hidden_rows.add(r)
         sheet.hidden_rows = sorted(hidden_rows)
@@ -96,13 +96,15 @@ class WorksheetParser:
         return sheet
 
 
-def _parse_row_heights(root: Element) -> dict[int, float]:
+def _parse_row_heights(root: Element, limits: ReadLimits, again: bool) -> dict[int, float]:
     """Rows with a CUSTOM height, in pixels (points / 0.75). Mirrors PHP."""
     out: dict[int, float] = {}
     for row in find_all(find(root, "sheetData"), "row"):
         r = int(attr(row, "r") or 0)
         ht = attr(row, "ht")
         if r > 0 and ht is not None and attr(row, "customHeight") in ("1", "true"):
+            if again and r not in out:
+                limits.repeated_cells(1)
             out[r] = php_round(float(ht) / 0.75, 2)
     return out
 

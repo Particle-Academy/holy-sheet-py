@@ -272,7 +272,7 @@ def _expand_ranges(ranges: list[tuple[int, int]], minimum: int, maximum: int, li
     """Expand hidden repeats only through the occupied extent, like PHP."""
     clamped = [(max(first, minimum), min(last, maximum)) for first, last in ranges]
     if limits is not None:
-        limits.expanded_indexes(clamped)
+        limits.repeated_indexes(clamped)
     out: set[int] = set()
     for first, last in clamped:
         out.update(range(first, last + 1))
