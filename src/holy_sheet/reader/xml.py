@@ -311,7 +311,7 @@ class _WorksheetBuilder(_RefusingBuilder):
             # searching earlier custom-height rows or cells repeatedly.
             del self.stack[-1][-1]
         elif len(self.stack) == 2 and self.stack[1] is self.first_data and local_name(tag) == 'row':
-            if attr(element, 'ht') is None:
+            if attr(element, 'ht') is None and attr(element, 'hidden') is None:
                 del self.stack[-1][-1]
                 element.clear()
             else:

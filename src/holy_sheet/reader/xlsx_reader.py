@@ -33,7 +33,7 @@ from .read_limits import ReadLimits
 from .rels_parser import RelsParser
 from .shared_strings_parser import SharedStringsParser
 from .styles_parser import StylesParser
-from .workbook_schema import WorkbookSchema
+from .workbook_schema import WorkbookSchema, visible_active_sheet
 from .worksheet_parser import WorksheetParser
 from .xml import attr, find, find_all, parse_xml_or_none, text_of
 
@@ -159,6 +159,9 @@ class XlsxReader:
                             charts.append(parsed)
                 if charts:
                     sheet.charts = charts
+                state = attr(sheet_el, "state")
+                if state in ("hidden", "veryHidden"):
+                    sheet.state = state
 
                 sheets.append(sheet)
                 positions.append(position)
@@ -168,7 +171,7 @@ class XlsxReader:
         # A read narrowed to one sheet is not the workbook, so it names no active sheet.
         active = _active_sheet(root, positions, position) if only is None and sheets else None
 
-        return Workbook(sheets=sheets, meta=meta, source_kind=kind, date1904=date1904, active_sheet=active)
+        return Workbook(sheets=sheets, meta=meta, source_kind=kind, date1904=date1904, active_sheet=visible_active_sheet(sheets, active))
 
 
 _UNSIGNED = re.compile(r"[0-9]+", re.ASCII)

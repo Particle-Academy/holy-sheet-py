@@ -80,8 +80,11 @@ class Validator:
         for key, sheet in entries(sheets):
             errors.extend(self._validate_sheet(sheet, f"sheets[{key}]", sheet_names))
 
+        if all(isinstance(s, dict) and s.get("state") in ("hidden", "veryHidden") for _, s in entries(sheets)):
+            errors.append(_error("sheets", "at least one visible sheet", "every sheet hidden", None,
+                                 'Excel refuses a workbook with no visible sheet. Leave `state` off (visible) on at least one.'))
         if isinstance(schema, dict) and "activeSheet" in schema:
-            errors.extend(_validate_active_sheet(schema["activeSheet"], sheet_names))
+            errors.extend(_validate_active_sheet(schema["activeSheet"], sheet_names, sheets))
 
         return errors
 
@@ -313,6 +316,23 @@ class Validator:
                                              "A height is a number of pixels, like 28 (20 is a default row)."))
 
         cells_map = _get(sheet, "cells") if _has(sheet, "cells") else None
+        if isinstance(sheet, dict) and "state" in sheet and sheet["state"] not in ("visible", "hidden", "veryHidden"):
+            errors.append(_error(f"{path}.state", "one of: visible, hidden, veryHidden", type_of(sheet["state"]), sheet["state"],
+                                 "A hidden sheet is not shown in the tab strip; veryHidden cannot be unhidden from Excel's UI. Omit for visible."))
+        for key, minimum, maximum, expected, hint in (
+            ("hiddenRows", 1, 1048576, "a 1-based row number", "Row numbers as Excel shows them: 1 is the first row."),
+            ("hiddenColumns", 0, column_widths.MAX_INDEX, "a 0-based column index", "Column indexes as columnWidths uses them: 0 is column A."),
+        ):
+            if not isinstance(sheet, dict) or key not in sheet:
+                continue
+            value = sheet[key]
+            list_like = isinstance(value, (list, tuple)) or (isinstance(value, dict) and all(str(k) == str(i) for i, (k, _) in enumerate(entries(value))))
+            if not list_like:
+                errors.append(_error(f"{path}.{key}", "array of " + expected + "s", type_of(value), value, hint))
+                continue
+            for k, v in entries(value):
+                if type(v) is not int or v < minimum or v > maximum:
+                    errors.append(_error(f"{path}.{key}[{k}]", expected, type_of(v), v, hint))
         if isinstance(cells_map, dict):
             for address, cell in cells_map.items():
                 if isinstance(cell, dict) and isinstance(cell.get("format"), dict):
@@ -499,11 +519,10 @@ _ACTIVE_SHEET_HINT = (
 )
 
 
-def _validate_active_sheet(active: Any, sheet_names: list[str]) -> list[dict[str, Any]]:
+def _validate_active_sheet(active: Any, sheet_names: list[str], sheets: Any) -> list[dict[str, Any]]:
     """`activeSheet` names the sheet shown when the file opens: a sheet name, or
     the `{index, name}` object read() returns (its name decides). Mirrors PHP
-    `Validator::validateActiveSheet`, less its hidden-sheet check: this port has
-    no sheet state. CC-fancy-0050."""
+    `Validator::validateActiveSheet`, including the hidden-sheet check. CC-fancy-0050."""
     path = "activeSheet"
     name = active
     # PHP decodes JSON `{}` to [], which it treats as the nameless object.
@@ -521,6 +540,9 @@ def _validate_active_sheet(active: Any, sheet_names: list[str]) -> list[dict[str
             name,
             f'No sheet is named "{name}". Names match exactly; this workbook has: {listed}.',
         )]
+    if any(isinstance(s, dict) and s.get("name") == name and s.get("state") in ("hidden", "veryHidden") for _, s in entries(sheets)):
+        return [_error("activeSheet", "a visible sheet", "hidden sheet", name,
+                       f'Excel opens on a visible sheet. Make "{name}" visible, or name another sheet.')]
     return []
 
 

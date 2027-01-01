@@ -179,6 +179,9 @@ class Normalizer:
             print_setup=normalize_print(sheet.get("print")),
             charts=normalize_charts(sheet.get("charts"), name, cells),
             data_validations=data_validations.for_sheet(sheet, name),
+            state=sheet.get("state") if sheet.get("state") in ("hidden", "veryHidden") else "visible",
+            hidden_rows=normalize_indexes(sheet.get("hiddenRows"), 1, 1048576),
+            hidden_columns=normalize_indexes(sheet.get("hiddenColumns"), 0, column_widths.MAX_INDEX),
         )
 
     def _normalize_cell_map(self, cell_map: Any, sheet_name: str | None = None) -> dict[str, Cell]:
@@ -530,6 +533,12 @@ def _php_numeric(value: Any) -> float | None:
     if is_numeric_string(value):
         return float(numeric_string_to_number(value))
     return None
+
+
+def normalize_indexes(value: Any, minimum: int, maximum: int) -> list[int]:
+    """PHP keeps in-range integers only, unique and ascending, including from maps."""
+    values = value.values() if isinstance(value, dict) else value if isinstance(value, (list, tuple)) else []
+    return sorted({v for v in values if type(v) is int and minimum <= v <= maximum})
 
 
 def normalize_row_heights(heights: Any) -> dict[int, float]:

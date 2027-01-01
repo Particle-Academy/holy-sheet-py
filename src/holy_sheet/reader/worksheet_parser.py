@@ -17,6 +17,7 @@ from .data_validations_parser import parse_data_validations
 from .read_limits import ReadLimits, text_bytes
 from .shared_strings_parser import render_si
 from .xml import attr, find, find_all, parse_xml_or_none, parse_worksheet_or_none, text_of
+from .ods.ns import php_int
 
 _INTEGER_TEXT = re.compile(r"^-?\d+$")
 
@@ -59,7 +60,7 @@ class WorksheetParser:
         if root is None:
             return Sheet(name=name)
 
-        return Sheet(
+        sheet = Sheet(
             name=name,
             cells=streamed_cells if large else _parse_cells(root, styles_index, comments or {}, shared_strings or [], limits),
             merged_regions=_parse_merges(root),
@@ -69,6 +70,22 @@ class WorksheetParser:
             print_setup=_parse_print(root),
             data_validations=parse_data_validations(root, name, sheet_names or [name], defined_names or {}, date1904, limits),
         )
+        max_row, max_col = sheet.extent()
+        sheet.hidden_rows = sorted({php_int(attr(row, "r") or "0") for row in find_all(find(root, "sheetData"), "row")
+                                    if attr(row, "hidden") in ("1", "true") and 0 < php_int(attr(row, "r") or "0") <= max_row})
+        ranges = []
+        for col in find_all(find(root, "cols"), "col"):
+            if attr(col, "hidden") not in ("1", "true"):
+                continue
+            first = max(1, php_int(attr(col, "min") or "0"))
+            last = min(max_col + 1, php_int(attr(col, "max") or "0"))
+            if first <= last:
+                ranges.append((first, last))
+        next_column = 1
+        for first, last in sorted(ranges):
+            sheet.hidden_columns.extend(range(max(first, next_column) - 1, last))
+            next_column = max(next_column, last + 1)
+        return sheet
 
 
 def _parse_row_heights(root: Element) -> dict[int, float]:

@@ -14,6 +14,14 @@ what moved.
 
 ### Fixed
 
+- Reading and saving a workbook no longer makes hidden or veryHidden sheets,
+  hidden rows or hidden columns visible. **Consumer action:** re-hide affected
+  sheets, rows and columns in files already saved by earlier versions; restore
+  their visibility settings from an original file. Keep the flags `read()`
+  returned when editing; add them only when the user asks to hide content.
+- Readers now choose the first visible sheet when a file selects a hidden tab,
+  so a read can be written back. App-supplied hidden active sheets still refuse.
+  **Consumer action:** none.
 - Row and column edits now keep hidden rows/columns, row heights, chart anchors
   and data-validation targets in position. Deleted validation targets remove
   their rules; charts remain, including when their anchors are deleted.

@@ -86,6 +86,33 @@
           "maxLength": 31,
           "description": "Tab label in Excel. Excel limits to 31 chars and forbids /\\?*[]:"
         },
+        "state": {
+          "type": "string",
+          "enum": [
+            "visible",
+            "hidden",
+            "veryHidden"
+          ],
+          "description": "Keep what read() returned. Do not add unless the user asked for the sheet to be hidden; omit for visible."
+        },
+        "hiddenRows": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1048576
+          },
+          "description": "1-based row numbers, as Excel shows them. Keep what read() returned; do not add unless the user asked for rows to be hidden."
+        },
+        "hiddenColumns": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 16383
+          },
+          "description": "0-based column indexes, as in columnWidths. Keep what read() returned; do not add unless the user asked for columns to be hidden."
+        },
         "columns": {
           "type": "array",
           "items": {

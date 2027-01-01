@@ -28,7 +28,7 @@ from .ods.ods_styles import OdsStyles
 from .ods.ods_text import paragraphs
 from ..exceptions import SheetNotFoundException
 from .read_limits import ReadLimits, text_bytes
-from .workbook_schema import WorkbookSchema
+from .workbook_schema import WorkbookSchema, visible_active_sheet
 from .xml import parse_xml_or_none
 
 #: Sheet bounds. A repeat past them is padding, and is not followed.
@@ -116,8 +116,12 @@ class OdsReader:
                 raise SheetNotFoundException(only, names)
             tables = [t for t, name in zip(tables, names) if name == only]
         counted.sheets(len(tables))
+        hidden_styles = _hidden_table_styles(content_root)
         for table in tables:
-            sheets.append(self._read_sheet(table, style_index))
+            sheet = self._read_sheet(table, style_index)
+            if ns.attr(table, ns.TABLE, "style-name") in hidden_styles:
+                sheet.state = "hidden"
+            sheets.append(sheet)
 
         # A read narrowed to one table is not the workbook, so it names no active sheet.
         active: int | None = None
@@ -132,21 +136,26 @@ class OdsReader:
             sheets=sheets,
             meta=_read_meta(meta) if meta is not None else {},
             source_kind=kind,
-            active_sheet=active,
+            active_sheet=visible_active_sheet(sheets, active),
         )
 
     def _read_sheet(self, table: Element, styles: OdsStyles) -> Sheet:
         columns: dict[int, str] = {}
-        _collect_columns(table, columns, [0])
+        hidden_columns: list[tuple[int, int]] = []
+        _collect_columns(table, columns, [0], hidden_columns)
 
-        state = {"row": 0, "cells": {}, "merges": []}
+        state = {"row": 0, "cells": {}, "merges": [], "hiddenRows": []}
         self._walk_rows(table, styles, columns, state)
 
-        return Sheet(
+        sheet = Sheet(
             name=ns.attr(table, ns.TABLE, "name") or "",
             cells=state["cells"],
             merged_regions=state["merges"],
         )
+        max_row, max_col = sheet.extent()
+        sheet.hidden_rows = _expand_ranges(state["hiddenRows"], 1, max_row)
+        sheet.hidden_columns = _expand_ranges(hidden_columns, 0, max_col)
+        return sheet
 
     def _walk_rows(self, container: Element, styles: OdsStyles, columns: dict[int, str], state: dict[str, Any]) -> None:
         for el in ns.children_in(container, ns.TABLE):
@@ -161,6 +170,8 @@ class OdsReader:
     def _read_row(self, row: Element, styles: OdsStyles, columns: dict[int, str], state: dict[str, Any]) -> None:
         repeat = max(1, ns.php_int(ns.attr(row, ns.TABLE, "number-rows-repeated") or "1"))
         row_style = ns.attr(row, ns.TABLE, "default-cell-style-name") or ""
+        if _is_hidden_visibility(row):
+            state["hiddenRows"].append((state["row"] + 1, state["row"] + repeat))
 
         # One pass over the cells, reading each one that holds anything ONCE,
         # however many columns and rows it repeats across.
@@ -257,12 +268,36 @@ class OdsReader:
             state["row"] += 1
 
 
+def _expand_ranges(ranges: list[tuple[int, int]], minimum: int, maximum: int) -> list[int]:
+    """Expand hidden repeats only through the occupied extent, like PHP."""
+    out: set[int] = set()
+    for first, last in ranges:
+        out.update(range(max(first, minimum), min(last, maximum) + 1))
+    return sorted(out)
+
+
+def _is_hidden_visibility(element: Element) -> bool:
+    return ns.attr(element, ns.TABLE, "visibility") in ("collapse", "filter")
+
+
+def _hidden_table_styles(content: Element) -> set[str]:
+    out: set[str] = set()
+    automatic = ns.child(content, ns.OFFICE, "automatic-styles")
+    for style in ns.children_in(automatic, ns.STYLE):
+        if ns.local(style) != "style" or ns.attr(style, ns.STYLE, "family") != "table":
+            continue
+        properties = ns.child(style, ns.STYLE, "table-properties")
+        if properties is not None and ns.attr(properties, ns.TABLE, "display") == "false":
+            out.add(ns.attr(style, ns.STYLE, "name") or "")
+    return out
+
+
 def _attr_or(element: Element, namespace: str, name: str, default: str) -> str:
     value = ns.attr(element, namespace, name)
     return default if value is None else value
 
 
-def _collect_columns(container: Element, columns: dict[int, str], cursor: list[int]) -> None:
+def _collect_columns(container: Element, columns: dict[int, str], cursor: list[int], hidden: list[tuple[int, int]]) -> None:
     """Column default cell styles, one for each column up to the sheet's edge, so
     a cell finds its own in one step however many column elements there are."""
     for el in ns.children_in(container, ns.TABLE):
@@ -273,9 +308,11 @@ def _collect_columns(container: Element, columns: dict[int, str], cursor: list[i
             if style != "":
                 for column in range(cursor[0], min(cursor[0] + repeat, MAX_COLUMNS)):
                     columns[column] = style
+            if _is_hidden_visibility(el):
+                hidden.append((cursor[0], cursor[0] + repeat - 1))
             cursor[0] += repeat
         elif name in _COLUMN_CONTAINERS:
-            _collect_columns(el, columns, cursor)
+            _collect_columns(el, columns, cursor, hidden)
         if cursor[0] >= MAX_COLUMNS:
             return
 

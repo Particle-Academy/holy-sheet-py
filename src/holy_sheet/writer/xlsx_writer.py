@@ -194,13 +194,17 @@ class XlsxWriter:
         sheets = ""
         for i, sheet in enumerate(workbook.sheets):
             name = xml_escape(sheet.name)
-            sheets += f'<sheet name="{name}" sheetId="{i + 1}" r:id="rId{i + 1}"/>'
-        # The first sheet opens by default, so only an `activeSheet` naming
-        # another one needs saying; a schema naming the first writes the same
-        # bytes as one naming none. (PHP also handles a hidden first sheet
-        # here; this port has no sheet state.) CC-fancy-0050.
+            state = f' state="{sheet.state}"' if sheet.state in ("hidden", "veryHidden") else ""
+            sheets += f'<sheet name="{name}" sheetId="{i + 1}"{state} r:id="rId{i + 1}"/>'
+        # The active tab must stay visible; ordinary defaults keep their bytes.
         book_views = ""
-        if workbook.active_sheet:
+        if workbook.sheets and workbook.sheets[0].state != "visible":
+            for i, sheet in enumerate(workbook.sheets):
+                if sheet.state == "visible":
+                    active = workbook.active_sheet if workbook.active_sheet is not None else i
+                    book_views = f'<bookViews><workbookView firstSheet="{i}" activeTab="{active}"/></bookViews>'
+                    break
+        elif workbook.active_sheet:
             book_views = f'<bookViews><workbookView activeTab="{workbook.active_sheet}"/></bookViews>'
         return (
             '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
@@ -268,21 +272,25 @@ class XlsxWriter:
             )
 
         cols_xml = ""
-        if sheet.column_widths:
+        hidden_columns = set(sheet.hidden_columns)
+        indexes = sorted(set(sheet.column_widths) | hidden_columns)
+        if indexes:
             cols_xml = "<cols>"
-            for col_idx, px in sheet.column_widths.items():
-                excel_width = max(1.0, (px - 5) / 7)
+            for col_idx in indexes:
+                px = sheet.column_widths.get(col_idx)
+                width = php_number_format(max(1.0, (px - 5) / 7), 4) + '" customWidth="1' if px is not None else "8.43"
+                hidden = ' hidden="1"' if col_idx in hidden_columns else ""
                 col_num = col_idx + 1
-                cols_xml += (
-                    f'<col min="{col_num}" max="{col_num}"'
-                    f' width="{php_number_format(excel_width, 4)}" customWidth="1"/>'
-                )
+                cols_xml += f'<col min="{col_num}" max="{col_num}" width="{width}"{hidden}/>'
             cols_xml += "</cols>"
 
         # Rows with cells and rows with only a height, in row order; heights in
         # points (pixels x 0.75), as Excel stores them.
         rows = sheet.rows()
         for row_index in sheet.row_heights:
+            rows.setdefault(row_index, {})
+        hidden_rows = set(sheet.hidden_rows)
+        for row_index in hidden_rows:
             rows.setdefault(row_index, {})
         rows_xml = ""
         for row_index, row in sorted(rows.items()):
@@ -296,6 +304,8 @@ class XlsxWriter:
                 cells_xml += self.cell_xml(row[col], styles)
             height = sheet.row_heights.get(row_index)
             ht = f' ht="{_decimal(height * 0.75)}" customHeight="1"' if height is not None else ""
+            if row_index in hidden_rows:
+                ht += ' hidden="1"'
             rows_xml += (
                 f'<row r="{row_index}"{ht}/>'
                 if cells_xml == ""

@@ -5,10 +5,12 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from typing import Any
+from itertools import chain
 
 from .cell import Cell
 from .cell_comment import CellComment
 from .merged_region import MergedRegion
+from .cell_address import CellAddress
 
 _A1 = re.compile(r"^([A-Z]+)(\d+)$")
 
@@ -38,6 +40,19 @@ class Sheet:
     # Data validation rules in normal form (schema/data_validations.normalize):
     # column rules first, then the sheet's own list.
     data_validations: list[dict[str, Any]] = field(default_factory=list)
+    state: str = "visible"
+    hidden_rows: list[int] = field(default_factory=list)  # 1-based
+    hidden_columns: list[int] = field(default_factory=list)  # 0-based
+
+    def extent(self) -> tuple[int, int]:
+        """Last occupied row/column (cells and merges), or (0, -1)."""
+        row, col = 0, -1
+        for address in chain(self.cells, (a for m in self.merged_regions for a in (m.start, m.end))):
+            match = re.fullmatch(r"([A-Z]+)([0-9]+)", address)
+            if match:
+                row = max(row, int(match[2]))
+                col = max(col, CellAddress.index(match[1]))
+        return row, col
 
     def rows(self) -> dict[int, dict[str, Cell]]:
         """Group cells by 1-based row number: {row: {column letter: Cell}}.

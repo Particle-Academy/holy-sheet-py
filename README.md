@@ -490,6 +490,25 @@ The existing `diff` exception still applies: a metadata-only difference on an
 empty row can give no ops when both schemas write the same workbook, even if
 later edits would reveal that difference.
 
+## Hidden content when editing a workbook
+
+Keep `state`, `hiddenRows` and `hiddenColumns` exactly as `read()` returned
+them. Do not add them unless the user asked for something to be hidden.
+`state` is `visible` (the default), `hidden` or `veryHidden`; readers omit the
+default. Rows use 1-based numbers through 1048576; columns use 0-based indexes
+through 16383, as `columnWidths` does. Empty hidden lists are omitted.
+
+XLSX and ODS reads keep hidden sheets, rows and columns. ODS represents a hidden
+sheet as `hidden`, without Excel's separate `veryHidden` state. Reads clamp
+hidden indexes to the area occupied by cells or merges, matching PHP. Writing
+keeps all valid indexes supplied by the app, including ones outside that area.
+At least one sheet must be visible, and an explicit `activeSheet` must name a
+visible sheet. A hidden first sheet does not become the active tab by default.
+
+`rows()` remains a raw data view, including hidden cells. Inspect the read
+metadata when deciding which content to show. A partial read of a hidden sheet
+is not a whole writable workbook; merge it back into its workbook first.
+
 ## Structural edit positions
 
 Row and column insertion/deletion moves cells and their comments, merged

@@ -39,6 +39,13 @@ class WorkbookSchema:
         return schema
 
 
+def visible_active_sheet(sheets: list[Sheet], active: int | None) -> int | None:
+    """Read fallback only; explicit app-provided hidden active sheets still refuse."""
+    if active is None or not 0 <= active < len(sheets) or sheets[active].state == "visible":
+        return active
+    return next((i for i, sheet in enumerate(sheets) if sheet.state == "visible"), active)
+
+
 def _sheet_to_schema(sheet: Sheet, date1904: bool = False) -> dict[str, Any]:
     cells: dict[str, Any] = {}
     for address, cell in sheet.cells.items():
@@ -76,6 +83,12 @@ def _sheet_to_schema(sheet: Sheet, date1904: bool = False) -> dict[str, Any]:
         out["charts"] = [_chart_to_schema(chart, sheet.name) for chart in sheet.charts]
     if sheet.data_validations:
         out["dataValidations"] = [data_validations.to_schema(rule, sheet.name) for rule in sheet.data_validations]
+    if sheet.state != "visible":
+        out["state"] = sheet.state
+    if sheet.hidden_rows:
+        out["hiddenRows"] = sheet.hidden_rows
+    if sheet.hidden_columns:
+        out["hiddenColumns"] = sheet.hidden_columns
     return out
 
 

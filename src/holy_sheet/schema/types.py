@@ -92,6 +92,9 @@ class MergedRegionInput(TypedDict, total=False):
 
 class SheetSchema(TypedDict, total=False):
     name: str
+    state: Literal["visible", "hidden", "veryHidden"]
+    hiddenRows: list[int]  # 1-based, up to 1048576; read clamps to occupied extent
+    hiddenColumns: list[int]  # 0-based, up to 16383; read clamps to occupied extent
     # Row-oriented mode.
     columns: list[ColumnSchema]
     rows: list[list[Any]]
@@ -140,6 +143,7 @@ class WorkbookMeta(TypedDict, total=False):
 class HolySheetSchema(TypedDict, total=False):
     sheets: list[SheetSchema]
     meta: WorkbookMeta
+    activeSheet: str | dict[str, Any]  # exact visible sheet name, or read()'s {index, name}
 
 
 class ValidationError(TypedDict):

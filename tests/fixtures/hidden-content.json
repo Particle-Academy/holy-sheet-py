@@ -1,0 +1,1979 @@
+{
+  "valid": [
+    {
+      "id": "mixed",
+      "schema": {
+        "meta": {
+          "creator": "Roundtrip fixture",
+          "created": "2024-01-01T00:00:00Z"
+        },
+        "sheets": [
+          {
+            "name": "Draft",
+            "state": "hidden",
+            "cells": {
+              "A1": "draft note"
+            }
+          },
+          {
+            "name": "Summary",
+            "cells": {
+              "A1": "label",
+              "A2": "row note",
+              "B2": "column note",
+              "E6": 6
+            },
+            "hiddenRows": [
+              2,
+              3,
+              9
+            ],
+            "hiddenColumns": [
+              1,
+              2,
+              9
+            ],
+            "columnWidths": {
+              "1": 120
+            },
+            "rowHeights": {
+              "3": 32
+            },
+            "mergedRegions": [
+              {
+                "start": "G8",
+                "end": "H8"
+              }
+            ]
+          },
+          {
+            "name": "Archive",
+            "state": "veryHidden",
+            "cells": {
+              "A1": "archive note"
+            }
+          },
+          {
+            "name": "Other",
+            "cells": {
+              "A1": 4
+            }
+          }
+        ]
+      },
+      "xlsx": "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",
+      "expected": {
+        "activeSheet": {
+          "index": 1,
+          "name": "Summary"
+        },
+        "sheets": [
+          {
+            "name": "Draft",
+            "state": "hidden",
+            "hiddenRows": [],
+            "hiddenColumns": [],
+            "columnWidths": {},
+            "cellAddresses": [
+              "A1"
+            ]
+          },
+          {
+            "name": "Summary",
+            "state": "visible",
+            "hiddenRows": [
+              2,
+              3
+            ],
+            "hiddenColumns": [
+              1,
+              2
+            ],
+            "columnWidths": {
+              "1": 120
+            },
+            "cellAddresses": [
+              "A1",
+              "A2",
+              "B2",
+              "E6"
+            ]
+          },
+          {
+            "name": "Archive",
+            "state": "veryHidden",
+            "hiddenRows": [],
+            "hiddenColumns": [],
+            "columnWidths": {},
+            "cellAddresses": [
+              "A1"
+            ]
+          },
+          {
+            "name": "Other",
+            "state": "visible",
+            "hiddenRows": [],
+            "hiddenColumns": [],
+            "columnWidths": {},
+            "cellAddresses": [
+              "A1"
+            ]
+          }
+        ]
+      },
+      "afterWrite": {
+        "activeSheet": {
+          "index": 1,
+          "name": "Summary"
+        },
+        "sheets": [
+          {
+            "name": "Draft",
+            "state": "hidden",
+            "hiddenRows": [],
+            "hiddenColumns": [],
+            "columnWidths": {},
+            "cellAddresses": [
+              "A1"
+            ]
+          },
+          {
+            "name": "Summary",
+            "state": "visible",
+            "hiddenRows": [
+              2,
+              3
+            ],
+            "hiddenColumns": [
+              1,
+              2
+            ],
+            "columnWidths": {
+              "1": 120
+            },
+            "cellAddresses": [
+              "A1",
+              "A2",
+              "B2",
+              "E6"
+            ]
+          },
+          {
+            "name": "Archive",
+            "state": "veryHidden",
+            "hiddenRows": [],
+            "hiddenColumns": [],
+            "columnWidths": {},
+            "cellAddresses": [
+              "A1"
+            ]
+          },
+          {
+            "name": "Other",
+            "state": "visible",
+            "hiddenRows": [],
+            "hiddenColumns": [],
+            "columnWidths": {},
+            "cellAddresses": [
+              "A1"
+            ]
+          }
+        ]
+      },
+      "parts": {
+        "xl/workbook.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><bookViews><workbookView firstSheet=\"1\" activeTab=\"1\"/></bookViews><sheets><sheet name=\"Draft\" sheetId=\"1\" state=\"hidden\" r:id=\"rId1\"/><sheet name=\"Summary\" sheetId=\"2\" r:id=\"rId2\"/><sheet name=\"Archive\" sheetId=\"3\" state=\"veryHidden\" r:id=\"rId3\"/><sheet name=\"Other\" sheetId=\"4\" r:id=\"rId4\"/></sheets></workbook>",
+        "xl/worksheets/sheet1.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><sheetData><row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t xml:space=\"preserve\">draft note</t></is></c></row></sheetData></worksheet>",
+        "xl/worksheets/sheet2.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><cols><col min=\"2\" max=\"2\" width=\"16.4286\" customWidth=\"1\" hidden=\"1\"/><col min=\"3\" max=\"3\" width=\"8.43\" hidden=\"1\"/><col min=\"10\" max=\"10\" width=\"8.43\" hidden=\"1\"/></cols><sheetData><row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t xml:space=\"preserve\">label</t></is></c></row><row r=\"2\" hidden=\"1\"><c r=\"A2\" t=\"inlineStr\"><is><t xml:space=\"preserve\">row note</t></is></c><c r=\"B2\" t=\"inlineStr\"><is><t xml:space=\"preserve\">column note</t></is></c></row><row r=\"3\" ht=\"24\" customHeight=\"1\" hidden=\"1\"/><row r=\"6\"><c r=\"E6\"><v>6</v></c></row><row r=\"9\" hidden=\"1\"/></sheetData><mergeCells count=\"1\"><mergeCell ref=\"G8:H8\"/></mergeCells></worksheet>",
+        "xl/worksheets/sheet3.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><sheetData><row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t xml:space=\"preserve\">archive note</t></is></c></row></sheetData></worksheet>",
+        "xl/worksheets/sheet4.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><sheetData><row r=\"1\"><c r=\"A1\"><v>4</v></c></row></sheetData></worksheet>"
+      },
+      "rows": [
+        [
+          [
+            "draft note"
+          ]
+        ],
+        [
+          [
+            "label"
+          ],
+          [
+            "row note",
+            "column note"
+          ],
+          [],
+          [],
+          [],
+          [
+            null,
+            null,
+            null,
+            null,
+            6
+          ]
+        ],
+        [
+          [
+            "archive note"
+          ]
+        ],
+        [
+          [
+            4
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "chosen-active",
+      "schema": {
+        "meta": {
+          "creator": "Roundtrip fixture",
+          "created": "2024-01-01T00:00:00Z"
+        },
+        "sheets": [
+          {
+            "name": "Draft",
+            "state": "hidden",
+            "cells": {
+              "A1": "draft note"
+            }
+          },
+          {
+            "name": "Summary",
+            "cells": {
+              "A1": "label",
+              "A2": "row note",
+              "B2": "column note",
+              "E6": 6
+            },
+            "hiddenRows": [
+              2,
+              3,
+              9
+            ],
+            "hiddenColumns": [
+              1,
+              2,
+              9
+            ],
+            "columnWidths": {
+              "1": 120
+            },
+            "rowHeights": {
+              "3": 32
+            },
+            "mergedRegions": [
+              {
+                "start": "G8",
+                "end": "H8"
+              }
+            ]
+          },
+          {
+            "name": "Archive",
+            "state": "veryHidden",
+            "cells": {
+              "A1": "archive note"
+            }
+          },
+          {
+            "name": "Other",
+            "cells": {
+              "A1": 4
+            }
+          }
+        ],
+        "activeSheet": "Other"
+      },
+      "xlsx": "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",
+      "expected": {
+        "activeSheet": {
+          "index": 3,
+          "name": "Other"
+        },
+        "sheets": [
+          {
+            "name": "Draft",
+            "state": "hidden",
+            "hiddenRows": [],
+            "hiddenColumns": [],
+            "columnWidths": {},
+            "cellAddresses": [
+              "A1"
+            ]
+          },
+          {
+            "name": "Summary",
+            "state": "visible",
+            "hiddenRows": [
+              2,
+              3
+            ],
+            "hiddenColumns": [
+              1,
+              2
+            ],
+            "columnWidths": {
+              "1": 120
+            },
+            "cellAddresses": [
+              "A1",
+              "A2",
+              "B2",
+              "E6"
+            ]
+          },
+          {
+            "name": "Archive",
+            "state": "veryHidden",
+            "hiddenRows": [],
+            "hiddenColumns": [],
+            "columnWidths": {},
+            "cellAddresses": [
+              "A1"
+            ]
+          },
+          {
+            "name": "Other",
+            "state": "visible",
+            "hiddenRows": [],
+            "hiddenColumns": [],
+            "columnWidths": {},
+            "cellAddresses": [
+              "A1"
+            ]
+          }
+        ]
+      },
+      "afterWrite": {
+        "activeSheet": {
+          "index": 3,
+          "name": "Other"
+        },
+        "sheets": [
+          {
+            "name": "Draft",
+            "state": "hidden",
+            "hiddenRows": [],
+            "hiddenColumns": [],
+            "columnWidths": {},
+            "cellAddresses": [
+              "A1"
+            ]
+          },
+          {
+            "name": "Summary",
+            "state": "visible",
+            "hiddenRows": [
+              2,
+              3
+            ],
+            "hiddenColumns": [
+              1,
+              2
+            ],
+            "columnWidths": {
+              "1": 120
+            },
+            "cellAddresses": [
+              "A1",
+              "A2",
+              "B2",
+              "E6"
+            ]
+          },
+          {
+            "name": "Archive",
+            "state": "veryHidden",
+            "hiddenRows": [],
+            "hiddenColumns": [],
+            "columnWidths": {},
+            "cellAddresses": [
+              "A1"
+            ]
+          },
+          {
+            "name": "Other",
+            "state": "visible",
+            "hiddenRows": [],
+            "hiddenColumns": [],
+            "columnWidths": {},
+            "cellAddresses": [
+              "A1"
+            ]
+          }
+        ]
+      },
+      "parts": {
+        "xl/workbook.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><bookViews><workbookView firstSheet=\"1\" activeTab=\"3\"/></bookViews><sheets><sheet name=\"Draft\" sheetId=\"1\" state=\"hidden\" r:id=\"rId1\"/><sheet name=\"Summary\" sheetId=\"2\" r:id=\"rId2\"/><sheet name=\"Archive\" sheetId=\"3\" state=\"veryHidden\" r:id=\"rId3\"/><sheet name=\"Other\" sheetId=\"4\" r:id=\"rId4\"/></sheets></workbook>",
+        "xl/worksheets/sheet1.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><sheetData><row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t xml:space=\"preserve\">draft note</t></is></c></row></sheetData></worksheet>",
+        "xl/worksheets/sheet2.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><cols><col min=\"2\" max=\"2\" width=\"16.4286\" customWidth=\"1\" hidden=\"1\"/><col min=\"3\" max=\"3\" width=\"8.43\" hidden=\"1\"/><col min=\"10\" max=\"10\" width=\"8.43\" hidden=\"1\"/></cols><sheetData><row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t xml:space=\"preserve\">label</t></is></c></row><row r=\"2\" hidden=\"1\"><c r=\"A2\" t=\"inlineStr\"><is><t xml:space=\"preserve\">row note</t></is></c><c r=\"B2\" t=\"inlineStr\"><is><t xml:space=\"preserve\">column note</t></is></c></row><row r=\"3\" ht=\"24\" customHeight=\"1\" hidden=\"1\"/><row r=\"6\"><c r=\"E6\"><v>6</v></c></row><row r=\"9\" hidden=\"1\"/></sheetData><mergeCells count=\"1\"><mergeCell ref=\"G8:H8\"/></mergeCells></worksheet>",
+        "xl/worksheets/sheet3.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><sheetData><row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t xml:space=\"preserve\">archive note</t></is></c></row></sheetData></worksheet>",
+        "xl/worksheets/sheet4.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><sheetData><row r=\"1\"><c r=\"A1\"><v>4</v></c></row></sheetData></worksheet>"
+      },
+      "rows": [
+        [
+          [
+            "draft note"
+          ]
+        ],
+        [
+          [
+            "label"
+          ],
+          [
+            "row note",
+            "column note"
+          ],
+          [],
+          [],
+          [],
+          [
+            null,
+            null,
+            null,
+            null,
+            6
+          ]
+        ],
+        [
+          [
+            "archive note"
+          ]
+        ],
+        [
+          [
+            4
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "plain-unchanged",
+      "schema": {
+        "sheets": [
+          {
+            "name": "Plain",
+            "cells": {
+              "A1": 1
+            }
+          }
+        ]
+      },
+      "xlsx": "UEsDBBQAAgAIAA0FIV73bYWeLQEAAJUDAAATAAAAW0NvbnRlbnRfVHlwZXNdLnhtbK2Tz04CMRDGX6XplWwLHowxLBxQj8oBH6C2s2yz/ZdOQXh7ZxfwYJBg5DRpZ77vN51Jp/Odd2wLGW0MNZ+IMWcQdDQ2rGv+vnqpHjjDooJRLgao+R6Qz2fT1T4BMtIGrHlbSnqUEnULXqGICQJlmpi9KnTMa5mU7tQa5N14fC91DAVCqUrvwWfTJ2jUxhX2vKPrQx8ZHHK2OBT2rJqrlJzVqlBeboP5QamOBEHKoQZbm3BEBVyeJfSZ3wFH3RsNJlsDbKlyeVWequTOyc+Yu48YO3HZ5EyXsWmsBhP1xpNEYMqgDLYAxTsxROGVDaPLfCx7B3hr+mB6iUzCZY4JaYEZ/k4/bahXV4mMIBd7JZGs//1c6JdvwFzJPu55GA/KIUxuPPJv/1MfcvhWsy9QSwMEFAACAAgADQUhXhALPEPlAAAASgIAAAsAAABfcmVscy8ucmVsc62SUUsDMQyA/0rJ+663CSKybi9D2JvI/AGxzd2VuzaljXr79xZBcTLHHnxsmnz5ErLezmFSb5SL52hg2bSgKFp2PvYGng8PiztQRTA6nDiSgSMV2G7WTzSh1JIy+FRUZcRiYBBJ91oXO1DA0nCiWH86zgGlPnOvE9oRe9Krtr3V+ScDTplq7wzkvVuCOhwTXcPmrvOWdmxfA0U50+JXRiVj7kkMzJN+5zy+MI9NhYI+77K63uXvOXUgQYeC2nKmRcq1OouvW/3WcWwfa7h8ZlwSuvnP5dAsFB25y0qY0peRPrmBzQdQSwMEFAACAAgADQUhXhCfDaO4AAAAGgEAAA8AAAB4bC93b3JrYm9vay54bWyNT72OwjAMfpXIO6TcgFDVlgUhsd1wPEBoXBqR2JUdDnh7ogI7k+3P+v6a7T1F84+igamF1bICg9SzD3Ru4fi3X2zAaHbkXWTCFh6osO2aG8vlxHwxhU7awpjzVFur/YjJ6ZInpPIZWJLL5ZSz1UnQeR0Rc4r2p6rWNrlA8FKo5RsNHobQ4477a0LKLxHB6HIJr2OYFLpmdtD3NORSCf0bZ6cZOvhSE4zUoSxy8CuwXWM/LPsp1j0BUEsDBBQAAgAIAA0FIV6rISxuwgAAAKcBAAAaAAAAeGwvX3JlbHMvd29ya2Jvb2sueG1sLnJlbHOtkM0KAjEMhF+l5O5mdw8iYvUiglfRByjd7A/utqWJP/v2FkVR8ODBU5iEfDPMYnUdenWmyJ13GoosB0XO+qpzjYbDfjOZgWIxrjK9d6RhJIbVcrGj3kh64bYLrBLDsYZWJMwR2bY0GM58IJcutY+DkSRjg8HYo2kIyzyfYnxnwCdTbSsNcVsVoPZjoF/Yvq47S2tvTwM5+WKBFx+P3BJJgprYkGh4rRjvo8gSFfB7mPKfYVjGPnX5SvLQT3v8KHh5A1BLAwQUAAIACAANBSFehmjdmnMBAAAuAwAADQAAAHhsL3N0eWxlcy54bWylkk1LxDAQhv9KyN3tbsFFpO0ehAVBRdgVvKZN2gbyUZLp0vrrnTS13QXBg6e88/XMTJLsMGhFLsJ5aU1Od5stJcJUlkvT5PTjfLx7oMQDM5wpa0ROR+Hpocg8jEqcWiGAIMD4nLYA3WOS+KoVmvmN7YTBSG2dZoCmaxLfOcG4D0VaJel2u080k4YWWW0NeFLZ3gDOMDuwyRe5MIWeHU2KzDAtov3ElCydDM4kZk6Hxzqp1AJKaXQUWccAhDNHNMisz2OH2xjcKWKmvD+yG8fGXXp/VTAd2Le0juMdXq8QXUWmRA1Y4GTThhNsl4QggNUouGSNNUwF5E/FLBBbCaVO4aY/6xv2UBPT66OGZ55TfLGw/Y/EgWYZMdEI/GtaZP8bS4Y6CsQP9dxjwU/NbjosXhJeM6dv4XuoFUPKXiqQ5pehkcmHdd4pCqzEX3jTBRlc1KxXcF6COV31q+Cy1+mS9S4vFuasVb+E19rtpwnWr158A1BLAwQUAAIACAANBSFeh+RJayQBAAA1AgAAEQAAAGRvY1Byb3BzL2NvcmUueG1snZFfS8MwFMW/Ssl7m7STKaHtQGX44EDYRPEtJHdbsflDcrXrtzetW+fQJyEvyTn3d8+9KRcH3Saf4ENjTUXyjJEEjLSqMbuKPG+W6Q1JAgqjRGsNVKSHQBZ1KR2X1sOTtw48NhCSyDGBS1eRPaLjlAa5By1CFh0milvrtcB49TvqhHwXO6AFY3OqAYUSKOgATN1EJEekkhPSffh2BChJoQUNBgPNs5yevQhehz8LRmVyHkIzubquy7rZ6IuJcvq6elyP4dPGDLNLIHWpJJceBFpfP9i2T9Z7ACzpj+dhKa0IuIrb2zagbvsL52+1PMb9JoBKYiiOvYtrPikvs7v7zZLUBSuuU5bHs2FzfsV4MX8bml/Un4H62OTfxBOgHnNffnX9BVBLAwQUAAIACAANBSFeQMMS0u4AAACzAQAAEAAAAGRvY1Byb3BzL2FwcC54bWydkUFrwzAMhf9K8L11tkMZRXEZHaXHQbreja0kZo5sbLU0/37uStPCbju+98THkwSby+irM6bsAjXiZVmLCskE66hvxNdht3gTVWZNVvtA2IgJs9go+EwhYmKHuSoAyo0YmONaymwGHHVelphK0oU0ai4y9TJ0nTP4EcxpRGL5WtcriRdGsmgXcQaKG3F95v9CbTDXfvl4mGLhKXiP0Tujueyo9sFPVTsgMshnHwqjRXNKjidVg3yW0BrtcVuYqtM+I8iHAe2gE9oyPmezAftSIHlH33k7aOrR3mf+BteSx9sfVHnDb7m7Bvm4t/oBUEsDBBQAAgAIAA0FIV7FGVvEugAAABwBAAAYAAAAeGwvd29ya3NoZWV0cy9zaGVldDEueG1sjY9dasMwDMevYvS+OtlDGcVxGZSdoDuAcJTGLJaC5aXb7ae2MPa4Bwl9/X+SwvGrLG6jqll4gH7XgSNOMma+DPB+fnt6AacNecRFmAb4JoVjDFepHzoTNWd61gHm1taD95pmKqg7WYmtM0kt2CytF69rJRzvorL4567b+4KZ4UE41P8wZJpyopOkz0LcHpBKCza7Xue8KsRw33DChjFUuTrj9lZNt+D1Fm2xD36LwSczmzD/R+J/P4s/UEsBAj8DFAACAAgADQUhXvdthZ4tAQAAlQMAABMAAAAAAAAAAAAAALaBAAAAAFtDb250ZW50X1R5cGVzXS54bWxQSwECPwMUAAIACAANBSFeEAs8Q+UAAABKAgAACwAAAAAAAAAAAAAAtoFeAQAAX3JlbHMvLnJlbHNQSwECPwMUAAIACAANBSFeEJ8No7gAAAAaAQAADwAAAAAAAAAAAAAAtoFsAgAAeGwvd29ya2Jvb2sueG1sUEsBAj8DFAACAAgADQUhXqshLG7CAAAApwEAABoAAAAAAAAAAAAAALaBUQMAAHhsL19yZWxzL3dvcmtib29rLnhtbC5yZWxzUEsBAj8DFAACAAgADQUhXoZo3ZpzAQAALgMAAA0AAAAAAAAAAAAAALaBSwQAAHhsL3N0eWxlcy54bWxQSwECPwMUAAIACAANBSFeh+RJayQBAAA1AgAAEQAAAAAAAAAAAAAAtoHpBQAAZG9jUHJvcHMvY29yZS54bWxQSwECPwMUAAIACAANBSFeQMMS0u4AAACzAQAAEAAAAAAAAAAAAAAAtoE8BwAAZG9jUHJvcHMvYXBwLnhtbFBLAQI/AxQAAgAIAA0FIV7FGVvEugAAABwBAAAYAAAAAAAAAAAAAAC2gVgIAAB4bC93b3Jrc2hlZXRzL3NoZWV0MS54bWxQSwUGAAAAAAgACAD9AQAASAkAAAAA",
+      "expected": {
+        "activeSheet": {
+          "index": 0,
+          "name": "Plain"
+        },
+        "sheets": [
+          {
+            "name": "Plain",
+            "state": "visible",
+            "hiddenRows": [],
+            "hiddenColumns": [],
+            "columnWidths": {},
+            "cellAddresses": [
+              "A1"
+            ]
+          }
+        ]
+      },
+      "afterWrite": {
+        "activeSheet": {
+          "index": 0,
+          "name": "Plain"
+        },
+        "sheets": [
+          {
+            "name": "Plain",
+            "state": "visible",
+            "hiddenRows": [],
+            "hiddenColumns": [],
+            "columnWidths": {},
+            "cellAddresses": [
+              "A1"
+            ]
+          }
+        ]
+      },
+      "parts": {
+        "xl/workbook.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><sheets><sheet name=\"Plain\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>",
+        "xl/worksheets/sheet1.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row></sheetData></worksheet>"
+      },
+      "rows": [
+        [
+          [
+            1
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "empty-and-padding",
+      "schema": {
+        "sheets": [
+          {
+            "name": "First",
+            "state": "veryHidden",
+            "cells": []
+          },
+          {
+            "name": "Blank",
+            "cells": [],
+            "hiddenRows": [
+              4
+            ],
+            "hiddenColumns": [
+              3
+            ]
+          }
+        ]
+      },
+      "xlsx": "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",
+      "expected": {
+        "activeSheet": {
+          "index": 1,
+          "name": "Blank"
+        },
+        "sheets": [
+          {
+            "name": "First",
+            "state": "veryHidden",
+            "hiddenRows": [],
+            "hiddenColumns": [],
+            "columnWidths": {},
+            "cellAddresses": []
+          },
+          {
+            "name": "Blank",
+            "state": "visible",
+            "hiddenRows": [],
+            "hiddenColumns": [],
+            "columnWidths": {},
+            "cellAddresses": []
+          }
+        ]
+      },
+      "afterWrite": {
+        "activeSheet": {
+          "index": 1,
+          "name": "Blank"
+        },
+        "sheets": [
+          {
+            "name": "First",
+            "state": "veryHidden",
+            "hiddenRows": [],
+            "hiddenColumns": [],
+            "columnWidths": {},
+            "cellAddresses": []
+          },
+          {
+            "name": "Blank",
+            "state": "visible",
+            "hiddenRows": [],
+            "hiddenColumns": [],
+            "columnWidths": {},
+            "cellAddresses": []
+          }
+        ]
+      },
+      "parts": {
+        "xl/workbook.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><bookViews><workbookView firstSheet=\"1\" activeTab=\"1\"/></bookViews><sheets><sheet name=\"First\" sheetId=\"1\" state=\"veryHidden\" r:id=\"rId1\"/><sheet name=\"Blank\" sheetId=\"2\" r:id=\"rId2\"/></sheets></workbook>",
+        "xl/worksheets/sheet1.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><sheetData></sheetData></worksheet>",
+        "xl/worksheets/sheet2.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><cols><col min=\"4\" max=\"4\" width=\"8.43\" hidden=\"1\"/></cols><sheetData><row r=\"4\" hidden=\"1\"/></sheetData></worksheet>"
+      },
+      "rows": [
+        [],
+        []
+      ]
+    }
+  ],
+  "invalid": [
+    {
+      "id": "state-secret",
+      "schema": {
+        "sheets": [
+          {
+            "name": "Data",
+            "cells": [],
+            "state": "secret"
+          }
+        ]
+      },
+      "errors": [
+        {
+          "path": "sheets[0].state",
+          "expected": "one of: visible, hidden, veryHidden",
+          "got": "string",
+          "value": "secret",
+          "hint": "A hidden sheet is not shown in the tab strip; veryHidden cannot be unhidden from Excel's UI. Omit for visible."
+        }
+      ],
+      "repaired": {
+        "schema": {
+          "sheets": [
+            {
+              "name": "Data",
+              "cells": [],
+              "state": "secret"
+            }
+          ]
+        },
+        "errors": [
+          {
+            "path": "sheets[0].state",
+            "expected": "one of: visible, hidden, veryHidden",
+            "got": "string",
+            "value": "secret",
+            "hint": "A hidden sheet is not shown in the tab strip; veryHidden cannot be unhidden from Excel's UI. Omit for visible."
+          }
+        ],
+        "repairs": []
+      }
+    },
+    {
+      "id": "state-None",
+      "schema": {
+        "sheets": [
+          {
+            "name": "Data",
+            "cells": [],
+            "state": null
+          }
+        ]
+      },
+      "errors": [
+        {
+          "path": "sheets[0].state",
+          "expected": "one of: visible, hidden, veryHidden",
+          "got": "null",
+          "value": null,
+          "hint": "A hidden sheet is not shown in the tab strip; veryHidden cannot be unhidden from Excel's UI. Omit for visible."
+        }
+      ],
+      "repaired": {
+        "schema": {
+          "sheets": [
+            {
+              "name": "Data",
+              "cells": [],
+              "state": null
+            }
+          ]
+        },
+        "errors": [
+          {
+            "path": "sheets[0].state",
+            "expected": "one of: visible, hidden, veryHidden",
+            "got": "null",
+            "value": null,
+            "hint": "A hidden sheet is not shown in the tab strip; veryHidden cannot be unhidden from Excel's UI. Omit for visible."
+          }
+        ],
+        "repairs": []
+      }
+    },
+    {
+      "id": "state-7",
+      "schema": {
+        "sheets": [
+          {
+            "name": "Data",
+            "cells": [],
+            "state": 7
+          }
+        ]
+      },
+      "errors": [
+        {
+          "path": "sheets[0].state",
+          "expected": "one of: visible, hidden, veryHidden",
+          "got": "int",
+          "value": 7,
+          "hint": "A hidden sheet is not shown in the tab strip; veryHidden cannot be unhidden from Excel's UI. Omit for visible."
+        }
+      ],
+      "repaired": {
+        "schema": {
+          "sheets": [
+            {
+              "name": "Data",
+              "cells": [],
+              "state": 7
+            }
+          ]
+        },
+        "errors": [
+          {
+            "path": "sheets[0].state",
+            "expected": "one of: visible, hidden, veryHidden",
+            "got": "int",
+            "value": 7,
+            "hint": "A hidden sheet is not shown in the tab strip; veryHidden cannot be unhidden from Excel's UI. Omit for visible."
+          }
+        ],
+        "repairs": []
+      }
+    },
+    {
+      "id": "state-False",
+      "schema": {
+        "sheets": [
+          {
+            "name": "Data",
+            "cells": [],
+            "state": false
+          }
+        ]
+      },
+      "errors": [
+        {
+          "path": "sheets[0].state",
+          "expected": "one of: visible, hidden, veryHidden",
+          "got": "bool",
+          "value": false,
+          "hint": "A hidden sheet is not shown in the tab strip; veryHidden cannot be unhidden from Excel's UI. Omit for visible."
+        }
+      ],
+      "repaired": {
+        "schema": {
+          "sheets": [
+            {
+              "name": "Data",
+              "cells": [],
+              "state": false
+            }
+          ]
+        },
+        "errors": [
+          {
+            "path": "sheets[0].state",
+            "expected": "one of: visible, hidden, veryHidden",
+            "got": "bool",
+            "value": false,
+            "hint": "A hidden sheet is not shown in the tab strip; veryHidden cannot be unhidden from Excel's UI. Omit for visible."
+          }
+        ],
+        "repairs": []
+      }
+    },
+    {
+      "id": "all-hidden",
+      "schema": {
+        "sheets": [
+          {
+            "name": "A",
+            "cells": [],
+            "state": "hidden"
+          },
+          {
+            "name": "B",
+            "cells": [],
+            "state": "veryHidden"
+          }
+        ]
+      },
+      "errors": [
+        {
+          "path": "sheets",
+          "expected": "at least one visible sheet",
+          "got": "every sheet hidden",
+          "value": null,
+          "hint": "Excel refuses a workbook with no visible sheet. Leave `state` off (visible) on at least one."
+        }
+      ],
+      "repaired": {
+        "schema": {
+          "sheets": [
+            {
+              "name": "A",
+              "cells": [],
+              "state": "hidden"
+            },
+            {
+              "name": "B",
+              "cells": [],
+              "state": "veryHidden"
+            }
+          ]
+        },
+        "errors": [
+          {
+            "path": "sheets",
+            "expected": "at least one visible sheet",
+            "got": "every sheet hidden",
+            "value": null,
+            "hint": "Excel refuses a workbook with no visible sheet. Leave `state` off (visible) on at least one."
+          }
+        ],
+        "repairs": []
+      }
+    },
+    {
+      "id": "active-hidden",
+      "schema": {
+        "meta": {
+          "creator": "Roundtrip fixture",
+          "created": "2024-01-01T00:00:00Z"
+        },
+        "sheets": [
+          {
+            "name": "Draft",
+            "state": "hidden",
+            "cells": {
+              "A1": "draft note"
+            }
+          },
+          {
+            "name": "Summary",
+            "cells": {
+              "A1": "label",
+              "A2": "row note",
+              "B2": "column note",
+              "E6": 6
+            },
+            "hiddenRows": [
+              2,
+              3,
+              9
+            ],
+            "hiddenColumns": [
+              1,
+              2,
+              9
+            ],
+            "columnWidths": {
+              "1": 120
+            },
+            "rowHeights": {
+              "3": 32
+            },
+            "mergedRegions": [
+              {
+                "start": "G8",
+                "end": "H8"
+              }
+            ]
+          },
+          {
+            "name": "Archive",
+            "state": "veryHidden",
+            "cells": {
+              "A1": "archive note"
+            }
+          },
+          {
+            "name": "Other",
+            "cells": {
+              "A1": 4
+            }
+          }
+        ],
+        "activeSheet": "Draft"
+      },
+      "errors": [
+        {
+          "path": "activeSheet",
+          "expected": "a visible sheet",
+          "got": "hidden sheet",
+          "value": "Draft",
+          "hint": "Excel opens on a visible sheet. Make \"Draft\" visible, or name another sheet."
+        }
+      ],
+      "repaired": {
+        "schema": {
+          "meta": {
+            "creator": "Roundtrip fixture",
+            "created": "2024-01-01T00:00:00Z"
+          },
+          "sheets": [
+            {
+              "name": "Draft",
+              "state": "hidden",
+              "cells": {
+                "A1": "draft note"
+              }
+            },
+            {
+              "name": "Summary",
+              "cells": {
+                "A1": "label",
+                "A2": "row note",
+                "B2": "column note",
+                "E6": 6
+              },
+              "hiddenRows": [
+                2,
+                3,
+                9
+              ],
+              "hiddenColumns": [
+                1,
+                2,
+                9
+              ],
+              "columnWidths": {
+                "1": 120
+              },
+              "rowHeights": {
+                "3": 32
+              },
+              "mergedRegions": [
+                {
+                  "start": "G8",
+                  "end": "H8"
+                }
+              ]
+            },
+            {
+              "name": "Archive",
+              "state": "veryHidden",
+              "cells": {
+                "A1": "archive note"
+              }
+            },
+            {
+              "name": "Other",
+              "cells": {
+                "A1": 4
+              }
+            }
+          ],
+          "activeSheet": "Draft"
+        },
+        "errors": [
+          {
+            "path": "activeSheet",
+            "expected": "a visible sheet",
+            "got": "hidden sheet",
+            "value": "Draft",
+            "hint": "Excel opens on a visible sheet. Make \"Draft\" visible, or name another sheet."
+          }
+        ],
+        "repairs": []
+      }
+    },
+    {
+      "id": "active-very-hidden",
+      "schema": {
+        "meta": {
+          "creator": "Roundtrip fixture",
+          "created": "2024-01-01T00:00:00Z"
+        },
+        "sheets": [
+          {
+            "name": "Draft",
+            "state": "hidden",
+            "cells": {
+              "A1": "draft note"
+            }
+          },
+          {
+            "name": "Summary",
+            "cells": {
+              "A1": "label",
+              "A2": "row note",
+              "B2": "column note",
+              "E6": 6
+            },
+            "hiddenRows": [
+              2,
+              3,
+              9
+            ],
+            "hiddenColumns": [
+              1,
+              2,
+              9
+            ],
+            "columnWidths": {
+              "1": 120
+            },
+            "rowHeights": {
+              "3": 32
+            },
+            "mergedRegions": [
+              {
+                "start": "G8",
+                "end": "H8"
+              }
+            ]
+          },
+          {
+            "name": "Archive",
+            "state": "veryHidden",
+            "cells": {
+              "A1": "archive note"
+            }
+          },
+          {
+            "name": "Other",
+            "cells": {
+              "A1": 4
+            }
+          }
+        ],
+        "activeSheet": {
+          "index": 0,
+          "name": "Archive"
+        }
+      },
+      "errors": [
+        {
+          "path": "activeSheet",
+          "expected": "a visible sheet",
+          "got": "hidden sheet",
+          "value": "Archive",
+          "hint": "Excel opens on a visible sheet. Make \"Archive\" visible, or name another sheet."
+        }
+      ],
+      "repaired": {
+        "schema": {
+          "meta": {
+            "creator": "Roundtrip fixture",
+            "created": "2024-01-01T00:00:00Z"
+          },
+          "sheets": [
+            {
+              "name": "Draft",
+              "state": "hidden",
+              "cells": {
+                "A1": "draft note"
+              }
+            },
+            {
+              "name": "Summary",
+              "cells": {
+                "A1": "label",
+                "A2": "row note",
+                "B2": "column note",
+                "E6": 6
+              },
+              "hiddenRows": [
+                2,
+                3,
+                9
+              ],
+              "hiddenColumns": [
+                1,
+                2,
+                9
+              ],
+              "columnWidths": {
+                "1": 120
+              },
+              "rowHeights": {
+                "3": 32
+              },
+              "mergedRegions": [
+                {
+                  "start": "G8",
+                  "end": "H8"
+                }
+              ]
+            },
+            {
+              "name": "Archive",
+              "state": "veryHidden",
+              "cells": {
+                "A1": "archive note"
+              }
+            },
+            {
+              "name": "Other",
+              "cells": {
+                "A1": 4
+              }
+            }
+          ],
+          "activeSheet": {
+            "index": 0,
+            "name": "Archive"
+          }
+        },
+        "errors": [
+          {
+            "path": "activeSheet",
+            "expected": "a visible sheet",
+            "got": "hidden sheet",
+            "value": "Archive",
+            "hint": "Excel opens on a visible sheet. Make \"Archive\" visible, or name another sheet."
+          }
+        ],
+        "repairs": []
+      }
+    },
+    {
+      "id": "hiddenRows-0",
+      "schema": {
+        "sheets": [
+          {
+            "name": "Data",
+            "cells": [],
+            "hiddenRows": [
+              0
+            ]
+          }
+        ]
+      },
+      "errors": [
+        {
+          "path": "sheets[0].hiddenRows[0]",
+          "expected": "a 1-based row number",
+          "got": "int",
+          "value": 0,
+          "hint": "Row numbers as Excel shows them: 1 is the first row."
+        }
+      ],
+      "repaired": {
+        "schema": {
+          "sheets": [
+            {
+              "name": "Data",
+              "cells": [],
+              "hiddenRows": [
+                0
+              ]
+            }
+          ]
+        },
+        "errors": [
+          {
+            "path": "sheets[0].hiddenRows[0]",
+            "expected": "a 1-based row number",
+            "got": "int",
+            "value": 0,
+            "hint": "Row numbers as Excel shows them: 1 is the first row."
+          }
+        ],
+        "repairs": []
+      }
+    },
+    {
+      "id": "hiddenRows-1",
+      "schema": {
+        "sheets": [
+          {
+            "name": "Data",
+            "cells": [],
+            "hiddenRows": [
+              1048577
+            ]
+          }
+        ]
+      },
+      "errors": [
+        {
+          "path": "sheets[0].hiddenRows[0]",
+          "expected": "a 1-based row number",
+          "got": "int",
+          "value": 1048577,
+          "hint": "Row numbers as Excel shows them: 1 is the first row."
+        }
+      ],
+      "repaired": {
+        "schema": {
+          "sheets": [
+            {
+              "name": "Data",
+              "cells": [],
+              "hiddenRows": [
+                1048577
+              ]
+            }
+          ]
+        },
+        "errors": [
+          {
+            "path": "sheets[0].hiddenRows[0]",
+            "expected": "a 1-based row number",
+            "got": "int",
+            "value": 1048577,
+            "hint": "Row numbers as Excel shows them: 1 is the first row."
+          }
+        ],
+        "repairs": []
+      }
+    },
+    {
+      "id": "hiddenRows-2",
+      "schema": {
+        "sheets": [
+          {
+            "name": "Data",
+            "cells": [],
+            "hiddenRows": [
+              "2"
+            ]
+          }
+        ]
+      },
+      "errors": [
+        {
+          "path": "sheets[0].hiddenRows[0]",
+          "expected": "a 1-based row number",
+          "got": "string",
+          "value": "2",
+          "hint": "Row numbers as Excel shows them: 1 is the first row."
+        }
+      ],
+      "repaired": {
+        "schema": {
+          "sheets": [
+            {
+              "name": "Data",
+              "cells": [],
+              "hiddenRows": [
+                "2"
+              ]
+            }
+          ]
+        },
+        "errors": [
+          {
+            "path": "sheets[0].hiddenRows[0]",
+            "expected": "a 1-based row number",
+            "got": "string",
+            "value": "2",
+            "hint": "Row numbers as Excel shows them: 1 is the first row."
+          }
+        ],
+        "repairs": []
+      }
+    },
+    {
+      "id": "hiddenRows-3",
+      "schema": {
+        "sheets": [
+          {
+            "name": "Data",
+            "cells": [],
+            "hiddenRows": [
+              false
+            ]
+          }
+        ]
+      },
+      "errors": [
+        {
+          "path": "sheets[0].hiddenRows[0]",
+          "expected": "a 1-based row number",
+          "got": "bool",
+          "value": false,
+          "hint": "Row numbers as Excel shows them: 1 is the first row."
+        }
+      ],
+      "repaired": {
+        "schema": {
+          "sheets": [
+            {
+              "name": "Data",
+              "cells": [],
+              "hiddenRows": [
+                false
+              ]
+            }
+          ]
+        },
+        "errors": [
+          {
+            "path": "sheets[0].hiddenRows[0]",
+            "expected": "a 1-based row number",
+            "got": "bool",
+            "value": false,
+            "hint": "Row numbers as Excel shows them: 1 is the first row."
+          }
+        ],
+        "repairs": []
+      }
+    },
+    {
+      "id": "hiddenRows-4",
+      "schema": {
+        "sheets": [
+          {
+            "name": "Data",
+            "cells": [],
+            "hiddenRows": [
+              2.5
+            ]
+          }
+        ]
+      },
+      "errors": [
+        {
+          "path": "sheets[0].hiddenRows[0]",
+          "expected": "a 1-based row number",
+          "got": "float",
+          "value": 2.5,
+          "hint": "Row numbers as Excel shows them: 1 is the first row."
+        }
+      ],
+      "repaired": {
+        "schema": {
+          "sheets": [
+            {
+              "name": "Data",
+              "cells": [],
+              "hiddenRows": [
+                2.5
+              ]
+            }
+          ]
+        },
+        "errors": [
+          {
+            "path": "sheets[0].hiddenRows[0]",
+            "expected": "a 1-based row number",
+            "got": "float",
+            "value": 2.5,
+            "hint": "Row numbers as Excel shows them: 1 is the first row."
+          }
+        ],
+        "repairs": []
+      }
+    },
+    {
+      "id": "hiddenRows-5",
+      "schema": {
+        "sheets": [
+          {
+            "name": "Data",
+            "cells": [],
+            "hiddenRows": {
+              "x": 2
+            }
+          }
+        ]
+      },
+      "errors": [
+        {
+          "path": "sheets[0].hiddenRows",
+          "expected": "array of a 1-based row numbers",
+          "got": "object",
+          "value": {
+            "x": 2
+          },
+          "hint": "Row numbers as Excel shows them: 1 is the first row."
+        }
+      ],
+      "repaired": {
+        "schema": {
+          "sheets": [
+            {
+              "name": "Data",
+              "cells": [],
+              "hiddenRows": {
+                "x": 2
+              }
+            }
+          ]
+        },
+        "errors": [
+          {
+            "path": "sheets[0].hiddenRows",
+            "expected": "array of a 1-based row numbers",
+            "got": "object",
+            "value": {
+              "x": 2
+            },
+            "hint": "Row numbers as Excel shows them: 1 is the first row."
+          }
+        ],
+        "repairs": []
+      }
+    },
+    {
+      "id": "hiddenRows-6",
+      "schema": {
+        "sheets": [
+          {
+            "name": "Data",
+            "cells": [],
+            "hiddenRows": "x"
+          }
+        ]
+      },
+      "errors": [
+        {
+          "path": "sheets[0].hiddenRows",
+          "expected": "array of a 1-based row numbers",
+          "got": "string",
+          "value": "x",
+          "hint": "Row numbers as Excel shows them: 1 is the first row."
+        }
+      ],
+      "repaired": {
+        "schema": {
+          "sheets": [
+            {
+              "name": "Data",
+              "cells": [],
+              "hiddenRows": "x"
+            }
+          ]
+        },
+        "errors": [
+          {
+            "path": "sheets[0].hiddenRows",
+            "expected": "array of a 1-based row numbers",
+            "got": "string",
+            "value": "x",
+            "hint": "Row numbers as Excel shows them: 1 is the first row."
+          }
+        ],
+        "repairs": []
+      }
+    },
+    {
+      "id": "hiddenColumns-0",
+      "schema": {
+        "sheets": [
+          {
+            "name": "Data",
+            "cells": [],
+            "hiddenColumns": [
+              -1
+            ]
+          }
+        ]
+      },
+      "errors": [
+        {
+          "path": "sheets[0].hiddenColumns[0]",
+          "expected": "a 0-based column index",
+          "got": "int",
+          "value": -1,
+          "hint": "Column indexes as columnWidths uses them: 0 is column A."
+        }
+      ],
+      "repaired": {
+        "schema": {
+          "sheets": [
+            {
+              "name": "Data",
+              "cells": [],
+              "hiddenColumns": [
+                -1
+              ]
+            }
+          ]
+        },
+        "errors": [
+          {
+            "path": "sheets[0].hiddenColumns[0]",
+            "expected": "a 0-based column index",
+            "got": "int",
+            "value": -1,
+            "hint": "Column indexes as columnWidths uses them: 0 is column A."
+          }
+        ],
+        "repairs": []
+      }
+    },
+    {
+      "id": "hiddenColumns-1",
+      "schema": {
+        "sheets": [
+          {
+            "name": "Data",
+            "cells": [],
+            "hiddenColumns": [
+              16384
+            ]
+          }
+        ]
+      },
+      "errors": [
+        {
+          "path": "sheets[0].hiddenColumns[0]",
+          "expected": "a 0-based column index",
+          "got": "int",
+          "value": 16384,
+          "hint": "Column indexes as columnWidths uses them: 0 is column A."
+        }
+      ],
+      "repaired": {
+        "schema": {
+          "sheets": [
+            {
+              "name": "Data",
+              "cells": [],
+              "hiddenColumns": [
+                16384
+              ]
+            }
+          ]
+        },
+        "errors": [
+          {
+            "path": "sheets[0].hiddenColumns[0]",
+            "expected": "a 0-based column index",
+            "got": "int",
+            "value": 16384,
+            "hint": "Column indexes as columnWidths uses them: 0 is column A."
+          }
+        ],
+        "repairs": []
+      }
+    },
+    {
+      "id": "hiddenColumns-2",
+      "schema": {
+        "sheets": [
+          {
+            "name": "Data",
+            "cells": [],
+            "hiddenColumns": [
+              "1"
+            ]
+          }
+        ]
+      },
+      "errors": [
+        {
+          "path": "sheets[0].hiddenColumns[0]",
+          "expected": "a 0-based column index",
+          "got": "string",
+          "value": "1",
+          "hint": "Column indexes as columnWidths uses them: 0 is column A."
+        }
+      ],
+      "repaired": {
+        "schema": {
+          "sheets": [
+            {
+              "name": "Data",
+              "cells": [],
+              "hiddenColumns": [
+                "1"
+              ]
+            }
+          ]
+        },
+        "errors": [
+          {
+            "path": "sheets[0].hiddenColumns[0]",
+            "expected": "a 0-based column index",
+            "got": "string",
+            "value": "1",
+            "hint": "Column indexes as columnWidths uses them: 0 is column A."
+          }
+        ],
+        "repairs": []
+      }
+    },
+    {
+      "id": "hiddenColumns-3",
+      "schema": {
+        "sheets": [
+          {
+            "name": "Data",
+            "cells": [],
+            "hiddenColumns": [
+              true
+            ]
+          }
+        ]
+      },
+      "errors": [
+        {
+          "path": "sheets[0].hiddenColumns[0]",
+          "expected": "a 0-based column index",
+          "got": "bool",
+          "value": true,
+          "hint": "Column indexes as columnWidths uses them: 0 is column A."
+        }
+      ],
+      "repaired": {
+        "schema": {
+          "sheets": [
+            {
+              "name": "Data",
+              "cells": [],
+              "hiddenColumns": [
+                true
+              ]
+            }
+          ]
+        },
+        "errors": [
+          {
+            "path": "sheets[0].hiddenColumns[0]",
+            "expected": "a 0-based column index",
+            "got": "bool",
+            "value": true,
+            "hint": "Column indexes as columnWidths uses them: 0 is column A."
+          }
+        ],
+        "repairs": []
+      }
+    },
+    {
+      "id": "hiddenColumns-4",
+      "schema": {
+        "sheets": [
+          {
+            "name": "Data",
+            "cells": [],
+            "hiddenColumns": [
+              1.5
+            ]
+          }
+        ]
+      },
+      "errors": [
+        {
+          "path": "sheets[0].hiddenColumns[0]",
+          "expected": "a 0-based column index",
+          "got": "float",
+          "value": 1.5,
+          "hint": "Column indexes as columnWidths uses them: 0 is column A."
+        }
+      ],
+      "repaired": {
+        "schema": {
+          "sheets": [
+            {
+              "name": "Data",
+              "cells": [],
+              "hiddenColumns": [
+                1.5
+              ]
+            }
+          ]
+        },
+        "errors": [
+          {
+            "path": "sheets[0].hiddenColumns[0]",
+            "expected": "a 0-based column index",
+            "got": "float",
+            "value": 1.5,
+            "hint": "Column indexes as columnWidths uses them: 0 is column A."
+          }
+        ],
+        "repairs": []
+      }
+    },
+    {
+      "id": "hiddenColumns-5",
+      "schema": {
+        "sheets": [
+          {
+            "name": "Data",
+            "cells": [],
+            "hiddenColumns": {
+              "x": 1
+            }
+          }
+        ]
+      },
+      "errors": [
+        {
+          "path": "sheets[0].hiddenColumns",
+          "expected": "array of a 0-based column indexs",
+          "got": "object",
+          "value": {
+            "x": 1
+          },
+          "hint": "Column indexes as columnWidths uses them: 0 is column A."
+        }
+      ],
+      "repaired": {
+        "schema": {
+          "sheets": [
+            {
+              "name": "Data",
+              "cells": [],
+              "hiddenColumns": {
+                "x": 1
+              }
+            }
+          ]
+        },
+        "errors": [
+          {
+            "path": "sheets[0].hiddenColumns",
+            "expected": "array of a 0-based column indexs",
+            "got": "object",
+            "value": {
+              "x": 1
+            },
+            "hint": "Column indexes as columnWidths uses them: 0 is column A."
+          }
+        ],
+        "repairs": []
+      }
+    },
+    {
+      "id": "hiddenColumns-6",
+      "schema": {
+        "sheets": [
+          {
+            "name": "Data",
+            "cells": [],
+            "hiddenColumns": "x"
+          }
+        ]
+      },
+      "errors": [
+        {
+          "path": "sheets[0].hiddenColumns",
+          "expected": "array of a 0-based column indexs",
+          "got": "string",
+          "value": "x",
+          "hint": "Column indexes as columnWidths uses them: 0 is column A."
+        }
+      ],
+      "repaired": {
+        "schema": {
+          "sheets": [
+            {
+              "name": "Data",
+              "cells": [],
+              "hiddenColumns": "x"
+            }
+          ]
+        },
+        "errors": [
+          {
+            "path": "sheets[0].hiddenColumns",
+            "expected": "array of a 0-based column indexs",
+            "got": "string",
+            "value": "x",
+            "hint": "Column indexes as columnWidths uses them: 0 is column A."
+          }
+        ],
+        "repairs": []
+      }
+    }
+  ],
+  "normalize": [
+    {
+      "id": "sort-dedupe-and-drop",
+      "sheet": {
+        "name": "Data",
+        "cells": {
+          "A1": 1
+        },
+        "state": "unknown",
+        "hiddenRows": [
+          3,
+          2,
+          2,
+          "4",
+          true,
+          -1,
+          1048577,
+          2.5
+        ],
+        "hiddenColumns": [
+          3,
+          0,
+          0,
+          "1",
+          false,
+          -1,
+          16384,
+          1.5
+        ]
+      },
+      "expected": {
+        "state": "visible",
+        "hiddenRows": [
+          2,
+          3
+        ],
+        "hiddenColumns": [
+          0,
+          3
+        ]
+      }
+    },
+    {
+      "id": "caps",
+      "sheet": {
+        "name": "Data",
+        "cells": [],
+        "state": "veryHidden",
+        "hiddenRows": [
+          1048576,
+          1
+        ],
+        "hiddenColumns": [
+          16383,
+          0
+        ]
+      },
+      "expected": {
+        "state": "veryHidden",
+        "hiddenRows": [
+          1,
+          1048576
+        ],
+        "hiddenColumns": [
+          0,
+          16383
+        ]
+      }
+    }
+  ],
+  "ods": {
+    "bytes": "UEsDBBQAAAAIAAwFIV6FbDmKLAAAAC4AAAAIAAAAbWltZXR5cGUFwYEJACAIBMCNbCbRh4RSSWv+7jhzmXBb+HiuFFxWFAnXkLvhTZUHrDWB/lBLAwQUAAAACAAMBSFeFEdXEecBAABmCQAACwAAAGNvbnRlbnQueG1s1VZdb5swFP0ryO8eTTVNEwKqSVVf97DtBxj70ljyl2yTlX8/x3ZTQkJC0z1sL4CP77lf52KoH16kKHZgHdeqQZtPd6gARTXj6rlBv34+4a/ooa1133MKFdN0kKA8plr5cC8CWbkq7TZosKrSxHFXKSLBVZ5W2oB6ZVVT6yqGSognnVhNj8ZHbHjxq8nBdsp1flwfORondq5h0rd7dOgSGbyWxHOKI8O1dWLGa5Ge93EatOWMgcKxJJR3eiK5GBuUwFduXGFjQ1rWc3BFagPjzggSrHsiHKCyrctJrLBaTClvdJqNh4UzFghzWwDf1ilAvOZgKedHS3qPMhS94TPFHPGx1b+PAQpCHJpIxADYjyb4cN6Gwduz90KZVmkPdZkX4WHmYgbFMFNkuYofg5TEjrM8qRaDVOU5MLN33PGOC+5Dz8OGICa1fRWh58KDvWiuBtmBzZjDFgwQD6xBX1ZHOaR1zeVmM/d5s06CdCDeKdQMwM9WD+YEvlTgbbnunV6dq1scZ0VumNnrNb+Nzpx9uW9Z/ABMlb9fJ/yV+fl8MpIrGxVO1o816G9kf/pCLZKcIUrN+kZ1OPyB4TfuGW3eNc2XFbuba798tn2zdMt38N+f0d/9Noz8v5Jlee4jWR59RsuF36T2D1BLAwQUAAAACAAMBSFeEp4fzJIAAAAzAQAAFQAAAE1FVEEtSU5GL21hbmlmZXN0LnhtbI1Q2wqDMAz9Fem77fYa1H8JbcRCmxYTh/v76WC6MQZ7y7kk55AuI8eRROE1NGtOLAfszTIzFJQowJhJQD2UShyKXzKxwqcfrvZihu6AY0zUbrb53pzcklJbUafeOHPSmULEVu+VeoO1puhRY2F342CfBex7rpU6EwaZiNS4/xN9Yd3Xt9o/spVWdbu8XXVf/xkeUEsDBBQAAAAIAAwFIV4oD9HMwQAAABoCAAAMAAAAc2V0dGluZ3MueG1sjZFBDoMgEEWvYthb2+0ESXqGNt1THA2JgAG0evtixUajNl2RzJ/3+TNDTVlKgVAY0SrUPnXovdSVS3pVaweTnJPWajDcSQeaK3TgBZgG9YzBshsupzOJvDC6lNW//NT94RmNZnMgRqM6Pan0qMa0SSyPvjkxxkAn8fWdg+xyijep1AX2WKz5R2B/MCGqHfbUtctVeNnhnT9rJLPihyYoztuQirBbqxS3A822VmyvuPz9SI4D7TeEfQRhs9Ps6P7sDVBLAQIUABQAAAAIAAwFIV6FbDmKLAAAAC4AAAAIAAAAAAAAAAAAAACAAQAAAABtaW1ldHlwZVBLAQIUABQAAAAIAAwFIV4UR1cR5wEAAGYJAAALAAAAAAAAAAAAAACAAVIAAABjb250ZW50LnhtbFBLAQIUABQAAAAIAAwFIV4Snh/MkgAAADMBAAAVAAAAAAAAAAAAAACAAWICAABNRVRBLUlORi9tYW5pZmVzdC54bWxQSwECFAAUAAAACAAMBSFeKA/RzMEAAAAaAgAADAAAAAAAAAAAAAAAgAEnAwAAc2V0dGluZ3MueG1sUEsFBgAAAAAEAAQA7AAAABIEAAAAAA==",
+    "expected": {
+      "activeSheet": {
+        "index": 1,
+        "name": "Summary"
+      },
+      "sheets": [
+        {
+          "name": "Draft",
+          "state": "hidden",
+          "hiddenRows": [],
+          "hiddenColumns": [],
+          "columnWidths": {},
+          "cellAddresses": [
+            "A1"
+          ]
+        },
+        {
+          "name": "Summary",
+          "state": "visible",
+          "hiddenRows": [
+            2,
+            3
+          ],
+          "hiddenColumns": [
+            1,
+            2
+          ],
+          "columnWidths": {},
+          "cellAddresses": [
+            "A1",
+            "A2",
+            "B2",
+            "E6"
+          ]
+        },
+        {
+          "name": "Archive",
+          "state": "hidden",
+          "hiddenRows": [],
+          "hiddenColumns": [],
+          "columnWidths": {},
+          "cellAddresses": [
+            "A1"
+          ]
+        },
+        {
+          "name": "Other",
+          "state": "visible",
+          "hiddenRows": [],
+          "hiddenColumns": [],
+          "columnWidths": {},
+          "cellAddresses": [
+            "A1"
+          ]
+        }
+      ]
+    },
+    "afterWrite": {
+      "activeSheet": {
+        "index": 1,
+        "name": "Summary"
+      },
+      "sheets": [
+        {
+          "name": "Draft",
+          "state": "hidden",
+          "hiddenRows": [],
+          "hiddenColumns": [],
+          "columnWidths": {},
+          "cellAddresses": [
+            "A1"
+          ]
+        },
+        {
+          "name": "Summary",
+          "state": "visible",
+          "hiddenRows": [
+            2,
+            3
+          ],
+          "hiddenColumns": [
+            1,
+            2
+          ],
+          "columnWidths": {},
+          "cellAddresses": [
+            "A1",
+            "A2",
+            "B2",
+            "E6"
+          ]
+        },
+        {
+          "name": "Archive",
+          "state": "hidden",
+          "hiddenRows": [],
+          "hiddenColumns": [],
+          "columnWidths": {},
+          "cellAddresses": [
+            "A1"
+          ]
+        },
+        {
+          "name": "Other",
+          "state": "visible",
+          "hiddenRows": [],
+          "hiddenColumns": [],
+          "columnWidths": {},
+          "cellAddresses": [
+            "A1"
+          ]
+        }
+      ]
+    }
+  },
+  "activeRead": [
+    {
+      "id": "ods-no-active-hidden-first",
+      "bytes": "UEsDBBQAAAAIALEEIV6FbDmKLAAAAC4AAAAIAAAAbWltZXR5cGUFwYEJACAIBMCNbCbRh4RSSWv+7jhzmXBb+HiuFFxWFAnXkLvhTZUHrDWB/lBLAwQUAAAACACxBCFeFEdXEecBAABmCQAACwAAAGNvbnRlbnQueG1s1VZdb5swFP0ryO8eTTVNEwKqSVVf97DtBxj70ljyl2yTlX8/x3ZTQkJC0z1sL4CP77lf52KoH16kKHZgHdeqQZtPd6gARTXj6rlBv34+4a/ooa1133MKFdN0kKA8plr5cC8CWbkq7TZosKrSxHFXKSLBVZ5W2oB6ZVVT6yqGSognnVhNj8ZHbHjxq8nBdsp1flwfORondq5h0rd7dOgSGbyWxHOKI8O1dWLGa5Ge93EatOWMgcKxJJR3eiK5GBuUwFduXGFjQ1rWc3BFagPjzggSrHsiHKCyrctJrLBaTClvdJqNh4UzFghzWwDf1ilAvOZgKedHS3qPMhS94TPFHPGx1b+PAQpCHJpIxADYjyb4cN6Gwduz90KZVmkPdZkX4WHmYgbFMFNkuYofg5TEjrM8qRaDVOU5MLN33PGOC+5Dz8OGICa1fRWh58KDvWiuBtmBzZjDFgwQD6xBX1ZHOaR1zeVmM/d5s06CdCDeKdQMwM9WD+YEvlTgbbnunV6dq1scZ0VumNnrNb+Nzpx9uW9Z/ABMlb9fJ/yV+fl8MpIrGxVO1o816G9kf/pCLZKcIUrN+kZ1OPyB4TfuGW3eNc2XFbuba798tn2zdMt38N+f0d/9Noz8v5Jlee4jWR59RsuF36T2D1BLAwQUAAAACACxBCFeEp4fzJIAAAAzAQAAFQAAAE1FVEEtSU5GL21hbmlmZXN0LnhtbI1Q2wqDMAz9Fem77fYa1H8JbcRCmxYTh/v76WC6MQZ7y7kk55AuI8eRROE1NGtOLAfszTIzFJQowJhJQD2UShyKXzKxwqcfrvZihu6AY0zUbrb53pzcklJbUafeOHPSmULEVu+VeoO1puhRY2F342CfBex7rpU6EwaZiNS4/xN9Yd3Xt9o/spVWdbu8XXVf/xkeUEsBAhQAFAAAAAgAsQQhXoVsOYosAAAALgAAAAgAAAAAAAAAAAAAAIABAAAAAG1pbWV0eXBlUEsBAhQAFAAAAAgAsQQhXhRHVxHnAQAAZgkAAAsAAAAAAAAAAAAAAIABUgAAAGNvbnRlbnQueG1sUEsBAhQAFAAAAAgAsQQhXhKeH8ySAAAAMwEAABUAAAAAAAAAAAAAAIABYgIAAE1FVEEtSU5GL21hbmlmZXN0LnhtbFBLBQYAAAAAAwADALIAAAAnAwAAAAA=",
+      "active": {
+        "index": 1,
+        "name": "Summary"
+      },
+      "writable": true
+    },
+    {
+      "id": "xlsx-no-view-hidden-first",
+      "bytes": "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",
+      "active": {
+        "index": 1,
+        "name": "Summary"
+      },
+      "writable": true
+    },
+    {
+      "id": "xlsx-named-hidden-active",
+      "bytes": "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",
+      "active": {
+        "index": 1,
+        "name": "Summary"
+      },
+      "writable": true
+    },
+    {
+      "id": "xlsx-all-hidden-keeps-answer",
+      "bytes": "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",
+      "active": {
+        "index": 3,
+        "name": "Other"
+      },
+      "writable": false
+    }
+  ]
+}

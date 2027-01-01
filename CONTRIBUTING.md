@@ -76,8 +76,8 @@ takes an options array: an unknown option is Python's own `TypeError`, and a bad
 each described sheet's position among workbook.xml's `<sheet>` elements and maps
 `activeTab` through it. (A sheet whose part is missing used to be skipped; it now
 raises `MissingPartException`, so the mapping is the identity on a full read.) Writing
-it back is by name only. Unlike PHP the writer has no hidden-sheet branch: this
-port has no sheet `state`. The shared cases are
+it back is by name only. The writer also follows PHP's hidden-first-sheet branch and keeps the
+active tab visible. The shared cases are
 `holy-sheet/tests/fixtures/active-sheet/cases.json`.
 
 
