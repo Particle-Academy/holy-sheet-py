@@ -12,6 +12,16 @@ what moved.
 
 ## [Unreleased]
 
+### Fixed
+
+- Row and column edits now keep hidden rows/columns, row heights, chart anchors
+  and data-validation targets in position. Deleted validation targets remove
+  their rules; charts remain, including when their anchors are deleted.
+  **Consumer action:** remove manual repositioning for these fields. Continue
+  supplying changes to formulas and referring ranges explicitly.
+- Valid formulas using unquoted Unicode sheet names or finite scientific
+  constants no longer report a syntax error. **Consumer action:** none.
+
 ## [0.19.1] - 2027-01-01
 
 ### Fixed

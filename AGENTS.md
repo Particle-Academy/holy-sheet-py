@@ -86,3 +86,24 @@ Module-level functions, no class to instantiate:
 - **Submit to the showcase.** Building something with Fancy packages? You can
   submit the project at [ui.particle.academy/showcase](https://ui.particle.academy/showcase)
   yourself. Ask the user for permission first.
+
+## Structural edit positions
+
+Row and column insertion/deletion moves cells and their comments, merged
+regions, column widths, hidden row/column indexes, row heights, explicit chart
+anchors and the target ranges of data validations. Insertion inside a target
+range grows it; a partial deletion shrinks it; a wholly deleted validation
+target removes its rule. Chart anchors are rectangle corners: a partial cut
+leaves at least a one-cell span. If both corners are deleted, the chart keeps
+its previous span at the deletion boundary, moving back when necessary to fit
+inside the grid.
+
+These operations do **not** rewrite formula text, chart source ranges,
+validation sources, defined names or table references. Supply those changes
+explicitly in the same edit batch. Frozen panes and unknown fields stay as
+supplied. The existing stored-result invalidation still applies after the batch.
+
+The linter accepts Unicode letters in unquoted sheet qualifiers and finite
+scientific literals such as `1E5` and `1.5e-2`. Other Unicode expression syntax
+is unchanged. The existing address parser guards remain 40 characters and 12
+column letters; this change adds no new grid restriction.

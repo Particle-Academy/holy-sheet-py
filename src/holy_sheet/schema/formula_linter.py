@@ -25,7 +25,9 @@ and the Node port.
 
 from __future__ import annotations
 
+import math
 import re
+import unicodedata
 from typing import Any
 
 from ..helpers.php import is_numeric_string, php_round, php_to_string
@@ -195,6 +197,10 @@ class FormulaLinter:
                 start = i
                 while i < length and (src[i] in _DIGIT or src[i] == "."):
                     i += 1
+                exponent = re.compile(r"[eE][+-]?[0-9]+").match(src, i)
+                if (re.fullmatch(r"(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)", src[start:i])
+                        and exponent and math.isfinite(float(src[start:i] + exponent[0]))):
+                    i += len(exponent[0])
                 tokens.append(("NUMBER", src[start:i]))
                 continue
 
@@ -240,11 +246,17 @@ class FormulaLinter:
 
             # Identifier: cell ref, function name, or sheet name. `$` is allowed
             # so `$A$1` tokenizes as one identifier.
-            if char in _ALPHA or char in ("_", "$"):
+            if char in _ALPHA or char in ("_", "$") or ord(char) >= 128:
                 start = i
-                while i < length and (src[i] in _ALNUM or src[i] in ("_", "$", ".")):
+                while i < length and (src[i] in _ALNUM or src[i] in ("_", "$", ".") or ord(src[i]) >= 128):
                     i += 1
-                tokens.append(("IDENT", src[start:i]))
+                value = src[start:i]
+                unicode = any(ord(c) > 127 for c in value)
+                if unicode and (i >= length or src[i] != "!"
+                    or not (value[0] in _ALPHA or value[0] == "_" or unicodedata.category(value[0])[0] == "L")
+                    or not all(c in _ALNUM or c in "_.$" or unicodedata.category(c)[0] in "LNM" for c in value)):
+                    raise _LinterError.syntax("unexpected non-ASCII character outside a text literal")
+                tokens.append(("SHEET" if unicode else "IDENT", value))
                 continue
 
             # #REF!A1, a reference whose sheet was removed. Read as a sheet that

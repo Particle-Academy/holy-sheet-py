@@ -1,0 +1,1287 @@
+{
+  "schema": {
+    "sheets": [
+      {
+        "name": "Data",
+        "cells": {
+          "A1": "Label",
+          "A2": 2,
+          "A3": {
+            "formula": "B3+1",
+            "computedValue": 5
+          },
+          "B2": 2,
+          "B3": 4,
+          "B4": {
+            "value": 6,
+            "comment": "Example note"
+          },
+          "B6": 8
+        },
+        "hiddenRows": [
+          1,
+          3,
+          4,
+          6
+        ],
+        "rowHeights": {
+          "1": 20,
+          "3": 24,
+          "4": 32,
+          "6": 40
+        },
+        "hiddenColumns": [
+          0,
+          2,
+          3,
+          5
+        ],
+        "columnWidths": {
+          "0": 60,
+          "2": 80,
+          "3": 90,
+          "5": 100
+        },
+        "mergedRegions": [
+          {
+            "start": "H2",
+            "end": "I6"
+          }
+        ],
+        "charts": [
+          {
+            "type": "column",
+            "categories": "A2:A6",
+            "series": [
+              {
+                "values": "B2:B6"
+              }
+            ],
+            "position": {
+              "from": "D2",
+              "to": "G8"
+            }
+          }
+        ],
+        "dataValidations": [
+          {
+            "range": "C2:C6",
+            "type": "list",
+            "source": "Data!$A$2:$A$6"
+          },
+          {
+            "range": "D3:D4",
+            "type": "list",
+            "values": [
+              "Open",
+              "Closed"
+            ]
+          },
+          {
+            "range": "F3:G4",
+            "type": "list",
+            "values": [
+              "Yes",
+              "No"
+            ]
+          }
+        ],
+        "tables": [
+          {
+            "name": "Inputs",
+            "ref": "A1:C6",
+            "headerRowCount": 1
+          }
+        ],
+        "conditionalFormats": [
+          {
+            "range": "A2:B6"
+          }
+        ],
+        "autoFilter": "A1:C6",
+        "printArea": "A1:C6",
+        "frozenRows": 2,
+        "frozenCols": 2
+      },
+      {
+        "name": "Other",
+        "cells": {
+          "A1": {
+            "formula": "Data!B3",
+            "computedValue": 4
+          }
+        },
+        "charts": [
+          {
+            "type": "line",
+            "categories": "Data!A2:A6",
+            "series": [
+              {
+                "values": "Data!B2:B6"
+              }
+            ],
+            "position": {
+              "from": "D2",
+              "to": "G8"
+            }
+          }
+        ],
+        "dataValidations": [
+          {
+            "range": "C2:C6",
+            "type": "list",
+            "source": "Data!A2:A6"
+          }
+        ]
+      }
+    ],
+    "definedNames": [
+      {
+        "name": "Inputs",
+        "ref": "Data!$A$2:$B$6"
+      }
+    ]
+  },
+  "positions": [
+    {
+      "id": "insert_rows",
+      "op": {
+        "type": "insert_rows",
+        "sheet": "Data",
+        "at": 3,
+        "count": 2
+      },
+      "expected": {
+        "hiddenRows": [
+          1,
+          5,
+          6,
+          8
+        ],
+        "rowHeights": {
+          "1": 20,
+          "5": 24,
+          "6": 32,
+          "8": 40
+        },
+        "hiddenColumns": [
+          0,
+          2,
+          3,
+          5
+        ],
+        "columnWidths": {
+          "0": 60,
+          "2": 80,
+          "3": 90,
+          "5": 100
+        },
+        "chart": {
+          "from": "D2",
+          "to": "G10"
+        },
+        "merge": {
+          "start": "H2",
+          "end": "I8"
+        },
+        "validationRanges": [
+          "C2:C8",
+          "D5:D6",
+          "F5:G6"
+        ]
+      }
+    },
+    {
+      "id": "delete_rows",
+      "op": {
+        "type": "delete_rows",
+        "sheet": "Data",
+        "at": 3,
+        "count": 2
+      },
+      "expected": {
+        "hiddenRows": [
+          1,
+          4
+        ],
+        "rowHeights": {
+          "1": 20,
+          "4": 40
+        },
+        "hiddenColumns": [
+          0,
+          2,
+          3,
+          5
+        ],
+        "columnWidths": {
+          "0": 60,
+          "2": 80,
+          "3": 90,
+          "5": 100
+        },
+        "chart": {
+          "from": "D2",
+          "to": "G6"
+        },
+        "merge": {
+          "start": "H2",
+          "end": "I4"
+        },
+        "validationRanges": [
+          "C2:C4"
+        ]
+      }
+    },
+    {
+      "id": "insert_columns",
+      "op": {
+        "type": "insert_columns",
+        "sheet": "Data",
+        "at": 3,
+        "count": 2
+      },
+      "expected": {
+        "hiddenRows": [
+          1,
+          3,
+          4,
+          6
+        ],
+        "rowHeights": {
+          "1": 20,
+          "3": 24,
+          "4": 32,
+          "6": 40
+        },
+        "hiddenColumns": [
+          0,
+          4,
+          5,
+          7
+        ],
+        "columnWidths": {
+          "0": 60,
+          "4": 80,
+          "5": 90,
+          "7": 100
+        },
+        "chart": {
+          "from": "F2",
+          "to": "I8"
+        },
+        "merge": {
+          "start": "J2",
+          "end": "K6"
+        },
+        "validationRanges": [
+          "E2:E6",
+          "F3:F4",
+          "H3:I4"
+        ]
+      }
+    },
+    {
+      "id": "delete_columns",
+      "op": {
+        "type": "delete_columns",
+        "sheet": "Data",
+        "at": 3,
+        "count": 2
+      },
+      "expected": {
+        "hiddenRows": [
+          1,
+          3,
+          4,
+          6
+        ],
+        "rowHeights": {
+          "1": 20,
+          "3": 24,
+          "4": 32,
+          "6": 40
+        },
+        "hiddenColumns": [
+          0,
+          3
+        ],
+        "columnWidths": {
+          "0": 60,
+          "3": 100
+        },
+        "chart": {
+          "from": "C2",
+          "to": "E8"
+        },
+        "merge": {
+          "start": "F2",
+          "end": "G6"
+        },
+        "validationRanges": [
+          "D3:E4"
+        ]
+      }
+    }
+  ],
+  "addresses": [
+    {
+      "value": "A1",
+      "expected": [
+        0,
+        1
+      ]
+    },
+    {
+      "value": "XFD1048576",
+      "expected": [
+        16383,
+        1048576
+      ]
+    },
+    {
+      "value": "7",
+      "expected": null
+    },
+    {
+      "value": "AAAAAAAAAAAAA1",
+      "expected": null
+    },
+    {
+      "value": "A1111111111111111111111111111111111111111",
+      "expected": null
+    },
+    {
+      "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA1",
+      "expected": null
+    }
+  ],
+  "numericKeys": [
+    "7",
+    "0",
+    "123",
+    "999999"
+  ],
+  "lint": [
+    {
+      "id": "latin-name",
+      "name": "Zürich",
+      "formula": "1/(Zürich!A1=2)"
+    },
+    {
+      "id": "cjk-name",
+      "name": "数据",
+      "formula": "1/(数据!A1=2)"
+    },
+    {
+      "id": "greek-name",
+      "name": "Δεδομένα",
+      "formula": "1/(Δεδομένα!A1=2)"
+    },
+    {
+      "id": "cyrillic-name",
+      "name": "Данные",
+      "formula": "1/(Данные!A1=2)"
+    },
+    {
+      "id": "integer-exponent",
+      "name": "Data",
+      "formula": "1/(1E5=100000)"
+    },
+    {
+      "id": "negative-exponent",
+      "name": "Data",
+      "formula": "1/(1.5e-2=0.015)"
+    },
+    {
+      "id": "signed-exponent",
+      "name": "Data",
+      "formula": "1/(2E+3=2000)"
+    },
+    {
+      "id": "fraction-exponent",
+      "name": "Data",
+      "formula": "1/(.5E2=50)"
+    }
+  ],
+  "edges": [
+    {
+      "id": "whole row anchor keeps span",
+      "schema": {
+        "sheets": [
+          {
+            "name": "Data",
+            "cells": {
+              "A1": 1
+            },
+            "charts": [
+              {
+                "type": "column",
+                "series": [
+                  {
+                    "values": "A1:A6"
+                  }
+                ],
+                "position": {
+                  "from": "B3",
+                  "to": "E8"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "op": {
+        "type": "delete_rows",
+        "sheet": "Data",
+        "at": 2,
+        "count": 10
+      },
+      "expected": {
+        "sheets": [
+          {
+            "name": "Data",
+            "cells": {
+              "A1": 1
+            },
+            "charts": [
+              {
+                "type": "column",
+                "series": [
+                  {
+                    "values": "A1:A6"
+                  }
+                ],
+                "position": {
+                  "from": "B2",
+                  "to": "E7"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "whole column anchor keeps span",
+      "schema": {
+        "sheets": [
+          {
+            "name": "Data",
+            "cells": {
+              "A1": 1
+            },
+            "charts": [
+              {
+                "type": "column",
+                "series": [
+                  {
+                    "values": "A1:A6"
+                  }
+                ],
+                "position": {
+                  "from": "D2",
+                  "to": "H8"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "op": {
+        "type": "delete_columns",
+        "sheet": "Data",
+        "at": 3,
+        "count": 8
+      },
+      "expected": {
+        "sheets": [
+          {
+            "name": "Data",
+            "cells": {
+              "A1": 1
+            },
+            "charts": [
+              {
+                "type": "column",
+                "series": [
+                  {
+                    "values": "A1:A6"
+                  }
+                ],
+                "position": {
+                  "from": "C2",
+                  "to": "G8"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "partial start shrinks anchor",
+      "schema": {
+        "sheets": [
+          {
+            "name": "Data",
+            "cells": {
+              "A1": 1
+            },
+            "charts": [
+              {
+                "type": "column",
+                "series": [
+                  {
+                    "values": "A1:A6"
+                  }
+                ],
+                "position": {
+                  "from": "B4",
+                  "to": "E9"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "op": {
+        "type": "delete_rows",
+        "sheet": "Data",
+        "at": 3,
+        "count": 3
+      },
+      "expected": {
+        "sheets": [
+          {
+            "name": "Data",
+            "cells": {
+              "A1": 1
+            },
+            "charts": [
+              {
+                "type": "column",
+                "series": [
+                  {
+                    "values": "A1:A6"
+                  }
+                ],
+                "position": {
+                  "from": "B3",
+                  "to": "E6"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "partial end uses the rectangle boundary",
+      "schema": {
+        "sheets": [
+          {
+            "name": "Data",
+            "cells": {
+              "A1": 1
+            },
+            "charts": [
+              {
+                "type": "column",
+                "series": [
+                  {
+                    "values": "A1:A6"
+                  }
+                ],
+                "position": {
+                  "from": "B2",
+                  "to": "E7"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "op": {
+        "type": "delete_rows",
+        "sheet": "Data",
+        "at": 5,
+        "count": 8
+      },
+      "expected": {
+        "sheets": [
+          {
+            "name": "Data",
+            "cells": {
+              "A1": 1
+            },
+            "charts": [
+              {
+                "type": "column",
+                "series": [
+                  {
+                    "values": "A1:A6"
+                  }
+                ],
+                "position": {
+                  "from": "B2",
+                  "to": "E5"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "partial column end uses boundary",
+      "schema": {
+        "sheets": [
+          {
+            "name": "Data",
+            "cells": {
+              "A1": 1
+            },
+            "charts": [
+              {
+                "type": "column",
+                "series": [
+                  {
+                    "values": "A1:A6"
+                  }
+                ],
+                "position": {
+                  "from": "B2",
+                  "to": "G8"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "op": {
+        "type": "delete_columns",
+        "sheet": "Data",
+        "at": 5,
+        "count": 8
+      },
+      "expected": {
+        "sheets": [
+          {
+            "name": "Data",
+            "cells": {
+              "A1": 1
+            },
+            "charts": [
+              {
+                "type": "column",
+                "series": [
+                  {
+                    "values": "A1:A6"
+                  }
+                ],
+                "position": {
+                  "from": "B2",
+                  "to": "E8"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "a partial cut keeps one cell",
+      "schema": {
+        "sheets": [
+          {
+            "name": "Data",
+            "cells": {
+              "A1": 1
+            },
+            "charts": [
+              {
+                "type": "column",
+                "series": [
+                  {
+                    "values": "A1:A6"
+                  }
+                ],
+                "position": {
+                  "from": "B3",
+                  "to": "E5"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "op": {
+        "type": "delete_rows",
+        "sheet": "Data",
+        "at": 3,
+        "count": 2
+      },
+      "expected": {
+        "sheets": [
+          {
+            "name": "Data",
+            "cells": {
+              "A1": 1
+            },
+            "charts": [
+              {
+                "type": "column",
+                "series": [
+                  {
+                    "values": "A1:A6"
+                  }
+                ],
+                "position": {
+                  "from": "B3",
+                  "to": "E4"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "retained anchor stays within last row",
+      "schema": {
+        "sheets": [
+          {
+            "name": "Data",
+            "cells": {
+              "A1": 1
+            },
+            "charts": [
+              {
+                "type": "column",
+                "series": [
+                  {
+                    "values": "A1:A6"
+                  }
+                ],
+                "position": {
+                  "from": "B1048575",
+                  "to": "E1048585"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "op": {
+        "type": "delete_rows",
+        "sheet": "Data",
+        "at": 1048574,
+        "count": 20
+      },
+      "expected": {
+        "sheets": [
+          {
+            "name": "Data",
+            "cells": {
+              "A1": 1
+            },
+            "charts": [
+              {
+                "type": "column",
+                "series": [
+                  {
+                    "values": "A1:A6"
+                  }
+                ],
+                "position": {
+                  "from": "B1048566",
+                  "to": "E1048576"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "retained anchor stays within last column",
+      "schema": {
+        "sheets": [
+          {
+            "name": "Data",
+            "cells": {
+              "A1": 1
+            },
+            "charts": [
+              {
+                "type": "column",
+                "series": [
+                  {
+                    "values": "A1:A6"
+                  }
+                ],
+                "position": {
+                  "from": "XFC2",
+                  "to": "XFJ8"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "op": {
+        "type": "delete_columns",
+        "sheet": "Data",
+        "at": 16382,
+        "count": 20
+      },
+      "expected": {
+        "sheets": [
+          {
+            "name": "Data",
+            "cells": {
+              "A1": 1
+            },
+            "charts": [
+              {
+                "type": "column",
+                "series": [
+                  {
+                    "values": "A1:A6"
+                  }
+                ],
+                "position": {
+                  "from": "XEW2",
+                  "to": "XFD8"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "validation rows before",
+      "schema": {
+        "sheets": [
+          {
+            "name": "Data",
+            "cells": {
+              "A1": 1
+            },
+            "dataValidations": [
+              {
+                "range": "A2:A6",
+                "type": "list",
+                "values": [
+                  "Yes",
+                  "No"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "op": {
+        "type": "insert_rows",
+        "sheet": "Data",
+        "at": 2,
+        "count": 1
+      },
+      "expected": {
+        "sheets": [
+          {
+            "name": "Data",
+            "cells": {
+              "A1": 1
+            },
+            "dataValidations": [
+              {
+                "range": "A3:A7",
+                "type": "list",
+                "values": [
+                  "Yes",
+                  "No"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "validation rows inside",
+      "schema": {
+        "sheets": [
+          {
+            "name": "Data",
+            "cells": {
+              "A1": 1
+            },
+            "dataValidations": [
+              {
+                "range": "A2:A6",
+                "type": "list",
+                "values": [
+                  "Yes",
+                  "No"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "op": {
+        "type": "insert_rows",
+        "sheet": "Data",
+        "at": 4,
+        "count": 1
+      },
+      "expected": {
+        "sheets": [
+          {
+            "name": "Data",
+            "cells": {
+              "A1": 1
+            },
+            "dataValidations": [
+              {
+                "range": "A2:A7",
+                "type": "list",
+                "values": [
+                  "Yes",
+                  "No"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "validation rows after",
+      "schema": {
+        "sheets": [
+          {
+            "name": "Data",
+            "cells": {
+              "A1": 1
+            },
+            "dataValidations": [
+              {
+                "range": "A2:A6",
+                "type": "list",
+                "values": [
+                  "Yes",
+                  "No"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "op": {
+        "type": "insert_rows",
+        "sheet": "Data",
+        "at": 7,
+        "count": 1
+      },
+      "expected": {
+        "sheets": [
+          {
+            "name": "Data",
+            "cells": {
+              "A1": 1
+            },
+            "dataValidations": [
+              {
+                "range": "A2:A6",
+                "type": "list",
+                "values": [
+                  "Yes",
+                  "No"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "validation columns before",
+      "schema": {
+        "sheets": [
+          {
+            "name": "Data",
+            "cells": {
+              "A1": 1
+            },
+            "dataValidations": [
+              {
+                "range": "B2:F2",
+                "type": "list",
+                "values": [
+                  "Yes",
+                  "No"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "op": {
+        "type": "insert_columns",
+        "sheet": "Data",
+        "at": 2,
+        "count": 1
+      },
+      "expected": {
+        "sheets": [
+          {
+            "name": "Data",
+            "cells": {
+              "A1": 1
+            },
+            "dataValidations": [
+              {
+                "range": "C2:G2",
+                "type": "list",
+                "values": [
+                  "Yes",
+                  "No"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "validation columns inside",
+      "schema": {
+        "sheets": [
+          {
+            "name": "Data",
+            "cells": {
+              "A1": 1
+            },
+            "dataValidations": [
+              {
+                "range": "B2:F2",
+                "type": "list",
+                "values": [
+                  "Yes",
+                  "No"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "op": {
+        "type": "insert_columns",
+        "sheet": "Data",
+        "at": 4,
+        "count": 1
+      },
+      "expected": {
+        "sheets": [
+          {
+            "name": "Data",
+            "cells": {
+              "A1": 1
+            },
+            "dataValidations": [
+              {
+                "range": "B2:G2",
+                "type": "list",
+                "values": [
+                  "Yes",
+                  "No"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "validation columns after",
+      "schema": {
+        "sheets": [
+          {
+            "name": "Data",
+            "cells": {
+              "A1": 1
+            },
+            "dataValidations": [
+              {
+                "range": "B2:F2",
+                "type": "list",
+                "values": [
+                  "Yes",
+                  "No"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "op": {
+        "type": "insert_columns",
+        "sheet": "Data",
+        "at": 7,
+        "count": 1
+      },
+      "expected": {
+        "sheets": [
+          {
+            "name": "Data",
+            "cells": {
+              "A1": 1
+            },
+            "dataValidations": [
+              {
+                "range": "B2:F2",
+                "type": "list",
+                "values": [
+                  "Yes",
+                  "No"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "deleted positional entries go away",
+      "schema": {
+        "sheets": [
+          {
+            "name": "Data",
+            "cells": {
+              "A1": 1
+            },
+            "hiddenRows": [
+              3,
+              4
+            ],
+            "rowHeights": {
+              "3": 24,
+              "4": 32
+            },
+            "dataValidations": [
+              {
+                "range": "A3:A4",
+                "type": "list",
+                "values": [
+                  "Yes",
+                  "No"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "op": {
+        "type": "delete_rows",
+        "sheet": "Data",
+        "at": 3,
+        "count": 2
+      },
+      "expected": {
+        "sheets": [
+          {
+            "name": "Data",
+            "cells": {
+              "A1": 1
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "property": {
+    "edits": 40,
+    "seed": 24681357
+  },
+  "invalidLint": [
+    {
+      "formula": "é1+1",
+      "errors": [
+        "#NAME?"
+      ]
+    },
+    {
+      "formula": "1 +1",
+      "errors": [
+        "#NAME?"
+      ]
+    },
+    {
+      "formula": "1E",
+      "errors": [
+        "#NAME?"
+      ]
+    },
+    {
+      "formula": "1E+",
+      "errors": [
+        "#NAME?"
+      ]
+    },
+    {
+      "formula": "1E999",
+      "errors": [
+        "#NAME?"
+      ]
+    },
+    {
+      "formula": "1..2E5",
+      "errors": [
+        "#NAME?"
+      ]
+    }
+  ],
+  "equivalence": {
+    "schema": {
+      "sheets": [
+        {
+          "name": "Data",
+          "cells": {
+            "A1": 1
+          },
+          "hiddenRows": [
+            3
+          ]
+        }
+      ]
+    },
+    "op": {
+      "type": "insert_rows",
+      "sheet": "Data",
+      "at": 3,
+      "count": 1
+    },
+    "expectedHiddenRows": [
+      4
+    ],
+    "expectedDiff": [],
+    "reveal": [
+      {
+        "type": "set_cell",
+        "sheet": "Data",
+        "address": "A3",
+        "value": "row 3"
+      },
+      {
+        "type": "set_cell",
+        "sheet": "Data",
+        "address": "A4",
+        "value": "row 4"
+      }
+    ]
+  }
+}

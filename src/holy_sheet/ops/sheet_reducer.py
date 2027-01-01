@@ -21,9 +21,10 @@ the structure fancy-sheets has no op for (sheets, rows, columns, merges, widths,
 panes, meta) and the cell parts it does not carry (`computedValue`, `format`,
 `comment`).
 
-The row and column ops move cells, merged regions and column widths. They do
-not rewrite formula text: a formula that should follow an inserted row is a
-change to that cell, and a diff records it as one.
+Row/column ops move cells (comments included), merges, widths, hidden indexes,
+row heights, explicit chart anchors and validation targets. Frozen panes and
+unknown fields stay unchanged. Formula text, chart sources, validation sources,
+defined names and table refs are not rewritten.
 
 A sheet is only known by its name, so `rename_sheet` and `remove_sheet` do
 change what names it: see `_sheet_references.py`.
@@ -57,6 +58,7 @@ import copy
 from typing import Any, Callable
 
 from ..workbook.cell_address import CellAddress
+from ..workbook.chart_range import ChartRange
 from ._php_array import (
     ascii_upper,
     get,
@@ -437,7 +439,7 @@ def _shift_rows(sheet: Any, at: int, delta: int) -> Any:
 
     sheet = _remap_cells(sheet, move)
 
-    return _remap_merges(sheet, "row", at, delta)
+    return _remap_merges(_remap_positions(sheet, "row", at, delta), "row", at, delta)
 
 
 def _shift_columns(sheet: Any, at: int, delta: int) -> Any:
@@ -472,7 +474,7 @@ def _shift_columns(sheet: Any, at: int, delta: int) -> Any:
         # ksort: integer keys, ascending.
         sheet = _set_or_unset_array(sheet, "columnWidths", dict(sorted(widths.items())))
 
-    return _remap_merges(sheet, "col", at, delta)
+    return _remap_merges(_remap_positions(sheet, "col", at, delta), "col", at, delta)
 
 
 def _shift_span(start: int, end: int, at: int, delta: int) -> tuple[int, int] | None:
@@ -517,6 +519,94 @@ def _remap_cells(sheet: Any, move: Callable[[int, int], tuple[int, int] | None])
     out = writable(sheet)
     out["cells"] = cells
     return out
+
+
+def _shifted_index(number: int, at: int, delta: int) -> int | None:
+    if number < at:
+        return number
+    return None if delta < 0 and number < at - delta else number + delta
+
+
+def _remap_positions(sheet: Any, axis: str, at: int, delta: int) -> Any:
+    """Positions only: referring fields are the app's responsibility."""
+    sheet = writable(sheet)
+    hidden = "hiddenRows" if axis == "row" else "hiddenColumns"
+    base = 0 if axis == "row" else 1
+    raw = get(sheet, hidden)
+    if isinstance(raw, list):
+        indexes = []
+        for index in raw:
+            if type(index) is not int:
+                indexes.append(index)
+            else:
+                to = _shifted_index(index + base, at, delta)
+                if to is not None:
+                    indexes.append(to - base)
+        sheet = _set_or_unset_array(sheet, hidden, indexes)
+    raw_heights = get(sheet, "rowHeights")
+    if axis == "row" and is_array(raw_heights):
+        heights = {}
+        for index, height in php_pairs(raw_heights):
+            if not is_index_key(index):
+                heights[index] = height
+            else:
+                to = _shifted_index(php_int_cast(index), at, delta)
+                if to is not None:
+                    heights[to] = height
+        ordered = dict(sorted(heights.items(), key=lambda pair: (not isinstance(pair[0], int), pair[0])))
+        sheet = _set_or_unset_array(sheet, "rowHeights", ordered)
+    raw_charts = get(sheet, "charts")
+    if is_array(raw_charts):
+        charts = writable(raw_charts)
+        for i, chart in php_pairs(raw_charts):
+            position = get(chart, "position")
+            if not is_array(position) or not isinstance(get(position, "from"), str) or not isinstance(get(position, "to"), str):
+                continue
+            start = parse_address(position["from"])
+            end = parse_address(position["to"])
+            if start is None or end is None or start[0] >= end[0] or start[1] >= end[1]:
+                continue
+            a = start[1] if axis == "row" else start[0] + 1
+            b = end[1] if axis == "row" else end[0] + 1
+            whole = delta < 0 and at <= a < at - delta and at <= b < at - delta
+            if whole:
+                limit = 1048576 if axis == "row" else 16384
+                span = min(b - a, limit - 1)
+                a = max(1, min(at, limit - span))
+                b = a + span
+            else:
+                # Rectangle corners, not inclusive cell-range endpoints.
+                new_start = _shifted_index(a, at, delta)
+                new_end = _shifted_index(b, at, delta)
+                a = at if new_start is None else new_start
+                b = max(a + 1, at if new_end is None else new_end)
+            new_position = writable(position)
+            new_position["from"] = CellAddress.letter(start[0] if axis == "row" else a - 1) + str(a if axis == "row" else start[1])
+            new_position["to"] = CellAddress.letter(end[0] if axis == "row" else b - 1) + str(b if axis == "row" else end[1])
+            new_chart = writable(chart)
+            new_chart["position"] = new_position
+            charts[i] = new_chart
+        sheet["charts"] = list(charts.values()) if isinstance(raw_charts, list) else charts
+    raw_rules = get(sheet, "dataValidations")
+    if isinstance(raw_rules, list):
+        rules = []
+        for rule in raw_rules:
+            ref = get(rule, "range")
+            cell_range = ChartRange.parse(ref, "") if isinstance(ref, str) and "!" not in ref else None
+            if cell_range is None:
+                rules.append(rule)
+                continue
+            span = (_shift_span(cell_range.r1, cell_range.r2, at, delta) if axis == "row"
+                    else _shift_span(cell_range.c1 + 1, cell_range.c2 + 1, at, delta))
+            if span is None:
+                continue
+            first = CellAddress.letter(span[0] - 1 if axis == "col" else cell_range.c1) + str(span[0] if axis == "row" else cell_range.r1)
+            last = CellAddress.letter(span[1] - 1 if axis == "col" else cell_range.c2) + str(span[1] if axis == "row" else cell_range.r2)
+            moved = writable(rule)
+            moved["range"] = first if first == last else first + ":" + last
+            rules.append(moved)
+        sheet = _set_or_unset_array(sheet, "dataValidations", rules)
+    return sheet
 
 
 def _remap_merges(sheet: Any, axis: str, at: int, delta: int) -> Any:

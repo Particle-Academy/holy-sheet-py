@@ -334,8 +334,8 @@ the format and comment, `null` clears those), `clear_cell`, `insert_rows`,
 `set_column_widths`, `set_frozen` and `set_meta`. `op_schema()` is the JSON
 Schema for one of them, to validate stored ops or to hand an LLM as a tool.
 
-Row and column ops move cells, merged regions and column widths; they do not
-rewrite formula text. `rename_sheet` and `remove_sheet` do: what names the
+Row and column ops move the positional metadata listed below; referring fields
+and formula text are not rewritten. `rename_sheet` and `remove_sheet` do: what names the
 sheet follows the new name, or says `#REF!`. After a column insert or delete, `columnWidths` has
 integer keys, the keys `describe()` returns, even where the schema came from
 JSON with string keys.
@@ -485,6 +485,31 @@ pip install fancy-holy-sheet
 
 Requires Python 3.11+. Working on the package itself? See
 [CONTRIBUTING.md](CONTRIBUTING.md).
+
+The existing `diff` exception still applies: a metadata-only difference on an
+empty row can give no ops when both schemas write the same workbook, even if
+later edits would reveal that difference.
+
+## Structural edit positions
+
+Row and column insertion/deletion moves cells and their comments, merged
+regions, column widths, hidden row/column indexes, row heights, explicit chart
+anchors and the target ranges of data validations. Insertion inside a target
+range grows it; a partial deletion shrinks it; a wholly deleted validation
+target removes its rule. Chart anchors are rectangle corners: a partial cut
+leaves at least a one-cell span. If both corners are deleted, the chart keeps
+its previous span at the deletion boundary, moving back when necessary to fit
+inside the grid.
+
+These operations do **not** rewrite formula text, chart source ranges,
+validation sources, defined names or table references. Supply those changes
+explicitly in the same edit batch. Frozen panes and unknown fields stay as
+supplied. The existing stored-result invalidation still applies after the batch.
+
+The linter accepts Unicode letters in unquoted sheet qualifiers and finite
+scientific literals such as `1E5` and `1.5e-2`. Other Unicode expression syntax
+is unchanged. The existing address parser guards remain 40 characters and 12
+column letters; this change adds no new grid restriction.
 
 ## Agent guide
 
