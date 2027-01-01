@@ -12,6 +12,8 @@ what moved.
 
 ## [Unreleased]
 
+## [0.19.2] - 2027-01-01
+
 ### Security
 
 - A small crafted spreadsheet could use far more memory than its size. Reads
