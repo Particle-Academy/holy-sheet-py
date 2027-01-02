@@ -12,6 +12,12 @@ what moved.
 
 ## [Unreleased]
 
+## [0.19.3] - 2027-01-02
+
+### Security
+
+- The CSV formula guard now also covers cells that start with invisible or control characters.
+
 ## [0.19.2] - 2027-01-01
 
 ### Security

@@ -4,7 +4,7 @@ With the parts of PHP's `Display`, `Portable::layout` and `Report` it uses,
 held to PHP's text and report call for call by `tests/test_csv_parity_php.py`.
 
 Formula-injection escaping is ON by default: a ``string`` or ``error`` field
-beginning with ``=``, ``+``, ``-``, ``@``, TAB or CR is prefixed with ``'``
+beginning with a formula lead (also behind controls or invisible text) is prefixed with ``'``
 before it is quoted, and reported ``csv-escaped``. Numbers are never escaped.
 Only the host turns it off (``{"escapeFormulas": False}``).
 
@@ -34,7 +34,9 @@ class OptionsInvalid(ValueError):
         super().__init__("[holy-sheet] options_invalid" + ("" if message == "" else ": " + message))
 
 
-_LEADS = frozenset(["=", "+", "-", "@", "\t", "\r"])
+_LEADS = frozenset(["=", "+", "-", "@", "\t", "\r", "\n"])
+# Same invisible characters as PHP Guard::INVISIBLE, plus controls and spaces.
+_FORMULA_PREFIX = re.compile(r"^([\x00-\x20\x7F\u00A0\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF\u180E\u061C\U000E0000-\U000E007F]*)([=+@-])")
 _WHERE_CAP = 16
 _NEEDS_QUOTES = re.compile(r'[",\r\n]')
 _ZEROS = re.compile(r"[0.]+")
@@ -95,7 +97,7 @@ def to_csv(table: dict[str, Any], options: dict[str, Any] | None = None) -> dict
                     f = _canonical(t, v)
             else:
                 f = _canonical(t, v)
-            if escape and t in ("string", "error") and f != "" and f[0] in _LEADS:
+            if escape and t in ("string", "error") and _needs_formula_escape(f):
                 f = "'" + f
                 add("csv-escaped", cp)
             if _NEEDS_QUOTES.search(f):
@@ -115,6 +117,18 @@ def to_csv(table: dict[str, Any], options: dict[str, Any] | None = None) -> dict
             "guard": {"findings": []},
         },
     }
+
+
+def _needs_formula_escape(text: str) -> bool:
+    if not text:
+        return False
+    if text[0] in _LEADS:
+        return True
+    match = _FORMULA_PREFIX.match(text)
+    if match is None:
+        return False
+    # Spaces keep signed prose literal; only the decision ignores a prefix.
+    return match[2] in "=@" or (" " not in match[1] and "\u00a0" not in match[1])
 
 
 def _layout(rows: list[Any]) -> dict[str, Any]:

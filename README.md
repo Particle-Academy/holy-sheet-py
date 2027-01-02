@@ -273,7 +273,7 @@ not have one.
 CSV, byte for byte as PHP's `Exchange\Csv::toCsv()`, and returns `{"text",
 "report"}`. Options are PHP's: `{"escapeFormulas": bool, "display": bool}`.
 Formula-injection escaping is on by default: a string or error field starting
-with `=`, `+`, `-`, `@`, TAB or CR gets a leading `'` and is reported
+with a formula lead, including behind invisible or control characters, gets a leading `'` and is reported
 `csv-escaped`. Turn it off only from host code, never from agent input.
 
 ### Borders
