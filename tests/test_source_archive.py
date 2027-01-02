@@ -102,9 +102,9 @@ def test_refuses_a_forged_crc_or_size() -> None:
     refused("archive_corrupt", raw_zip([{"name": "a.xml", "data": b"hello", "method": 8, "size": 4}]))
 
 
-def test_refuses_encryption_zip64_and_unknown_methods() -> None:
+def test_refuses_encryption_malformed_zip64_and_unknown_methods() -> None:
     refused("archive_unsupported", raw_zip([{"name": "a.xml", "data": b"x", "flags": 0x0801}]))
-    refused("archive_unsupported", raw_zip([{"name": "a.xml", "data": b"x", "extra": struct.pack("<HH", 1, 0)}]))
+    refused("archive_corrupt", raw_zip([{"name": "a.xml", "data": b"x", "extra": struct.pack("<HH", 1, 0)}]))
     refused("archive_unsupported", raw_zip([{"name": "a.xml", "data": b"x", "method": 12}]))
 
 

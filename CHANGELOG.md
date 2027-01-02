@@ -18,6 +18,10 @@ what moved.
 
 - The CSV formula guard now also covers cells that start with invisible or control characters.
 
+### Fixed
+
+- Files whose writer streams its output (small ZIP64 archives) open again.
+
 ## [0.19.2] - 2027-01-01
 
 ### Security

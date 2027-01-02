@@ -372,8 +372,7 @@ def _rebuild(archive: SourceArchive, replacements: dict[str, bytes]) -> bytes:
         at = entry["central"]
         if data is None:
             record = bytearray(original[at : at + entry["central_length"]])
-            struct.pack_into("<I", record, 42, offsets[entry["name"]])
-            central += record
+            central += _relocate_central(record, offsets[entry["name"]])
             continue
         name = name_bytes(entry)
         central += struct.pack(
@@ -420,3 +419,24 @@ def _ascii_lower(text: str) -> str:
 
 
 _ASCII_LOWER = {code: code + 32 for code in range(ord("A"), ord("Z") + 1)}
+
+
+def _relocate_central(record: bytes | bytearray, offset: int) -> bytes:
+    """Keep a verified ZIP64 record's offset in its existing 64-bit slot."""
+    out = bytearray(record)
+    if struct.unpack_from("<I", out, 42)[0] != 0xFFFFFFFF:
+        struct.pack_into("<I", out, 42, offset)
+        return bytes(out)
+    at = 46 + struct.unpack_from("<H", out, 28)[0]
+    end = at + struct.unpack_from("<H", out, 30)[0]
+    while at < end:
+        if struct.unpack_from("<H", out, at)[0] == 1:
+            slot = at + 4
+            if struct.unpack_from("<I", out, 24)[0] == 0xFFFFFFFF:
+                slot += 8
+            if struct.unpack_from("<I", out, 20)[0] == 0xFFFFFFFF:
+                slot += 8
+            struct.pack_into("<Q", out, slot, offset)
+            return bytes(out)
+        at += 4 + struct.unpack_from("<H", out, at + 2)[0]
+    raise RuntimeError("Verified ZIP64 offset is missing.")

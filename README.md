@@ -88,6 +88,9 @@ does not exist, a circular dependency — and says what to do about it:
 
 ## The Agent API
 
+Small ZIP64 archives from streaming writers are supported. The same configurable
+archive limits apply to their actual sizes; inconsistent metadata is refused.
+
 Module-level functions — no class to instantiate, no DI container:
 
 | | |
